@@ -53,9 +53,17 @@ dungeon-vs/
 |---|---|---|
 | `create_room` | ルーム作成 | `role`, `public`, `hostName` |
 | `join_room` | ルーム参加 | `roomId`, `role` |
-| `state_sync` | 状態同期 | `state`（ゲーム全体） |
-| `demon_action` | 魔王の行動後 | `state` |
+| `state_sync` | 状態同期（**勇者のみ**送信可） | `state`（ゲーム全体）, `logs` |
+| `demon_intent` | 魔王の意図（**魔王のみ**送信可） | `intent` |
 | `chat` | チャット | `text` |
+
+`demon_intent` の `intent` は次のいずれか：
+
+| action | 内容 | 追加フィールド |
+|---|---|---|
+| `deploy` | カードを配置したい | `cardId` |
+| `skill` | スキルを使いたい | `skillId` |
+| `end_turn` | 魔王ターンを終えたい（待機） | - |
 
 ### サーバー → クライアント
 
@@ -63,15 +71,27 @@ dungeon-vs/
 |---|---|---|
 | `room_created` | ルーム作成完了 | `roomId`, `role`, `public` |
 | `game_start` | ゲーム開始 | `yourRole` |
-| `state_sync` | 状態同期 | `state`, `endTitle`, `endMsg`, `endColor` |
-| `demon_action` | 魔王行動の転送 | `state` |
+| `state_sync` | 状態同期（勇者→魔王） | `state`, `logs`, `endTitle`, `endMsg`, `endColor` |
+| `demon_intent` | 魔王の意図の転送（魔王→勇者） | `intent` |
 | `public_rooms` | 公開ルーム一覧 | `rooms[]` |
 | `chat` | チャット転送 | `role`, `text` |
 | `opponent_disconnected` | 相手切断通知 | - |
 | `error` | エラー | `message` |
 
 ### 状態同期の方針
-勇者側がゲームの**正（マスター）状態**を持ち、行動するたびに `syncState()` で魔王へ全状態を送信。魔王側は受け取った状態を `applyStateSync()` で反映するだけ。
+勇者側がゲームの**正（マスター）状態**を持ち、**状態を書き換えるのは勇者側だけ**。
+
+- 勇者：行動するたびに `syncState()` で魔王へ全状態を送信
+- 魔王：状態を直接書き換えず、`sendDemonIntent()` で**意図だけ**を送る
+- 勇者：`applyDemonIntent()` で意図を**検証してから**適用し、`syncState(logs)` で結果を配信
+  - 届いた時点で状況が変わっている可能性があるため（階段を下りた・ゲーム終了済みなど）、ターン・ポイント・配置枠・フロア制限を必ず検証し直す
+  - `logs` は魔王側にだけ表示するログ（配置した罠の種類など、勇者に見せない情報を含む）
+- 魔王：受け取った状態を `applyStateSync()` で反映するだけ（先行して書き換えない）
+- サーバーも `state_sync` は勇者から、`demon_intent` は魔王からしか中継しない（改ざん対策）
+
+AI対戦（`vsAI`）では自分自身がマスターなので、`sendDemonIntent()` はその場で `applyDemonIntent()` を呼ぶ。AI魔王は `applyDemonDeploy()` / `applyDemonSkill()` を直接使う。
+
+この方式は、魔王ターンを廃止して魔王がいつでも配置できるようにする（案5）ための土台。両者が同時に状態を書き換えて上書きし合う事故を構造的に防ぐ。
 
 ---
 

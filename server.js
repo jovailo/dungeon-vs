@@ -111,10 +111,13 @@ wss.on('connection', (ws) => {
     }
 
     // ---- ゲームの操作をもう一方に転送 ----
-    // hero_action / demon_action / state_sync など
-    else if (msg.type === 'hero_action' || msg.type === 'demon_action' || msg.type === 'state_sync') {
+    // 状態の正は勇者側。勇者は state_sync（全状態）を、
+    // 魔王は demon_intent（やりたいこと）だけを送る
+    else if (msg.type === 'state_sync' || msg.type === 'demon_intent') {
       const room = rooms[ws.roomId];
       if (!room) return;
+      if (msg.type === 'state_sync'   && ws.role !== 'hero')  return;
+      if (msg.type === 'demon_intent' && ws.role !== 'demon') return;
       // 送信者以外に転送する
       const target = ws.role === 'hero' ? room.demon : room.hero;
       if (target && target.readyState === 1) {

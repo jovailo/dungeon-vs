@@ -522,10 +522,18 @@ function onServerMessage(msg){
     myRole=msg.yourRole;
     setTimeout(()=>startGame(),800);
   }else if(msg.type==='state_sync'){
+    // 状態の正は勇者側。勇者は魔王から状態を受け取らない
+    if(myRole==='hero')return;
     applyStateSync(msg.state);
-  }else if(msg.type==='demon_action'){
-    applyStateSync(msg.state);
-    if(turn==='hero')log('⚔ 勇者のターン','b');
+    (msg.logs||[]).forEach(([t,c])=>log(t,c));
+  }else if(msg.type==='demon_intent'){
+    // 魔王の意図をマスター（勇者）が検証・適用し、結果を配信する
+    if(myRole!=='hero')return;
+    const before=turn;
+    const logs=applyDemonIntent(msg.intent);
+    render();updateWaitDisplay();
+    if(before==='demon'&&turn==='hero')log('⚔ 勇者のターン','b');
+    syncState(logs);
   }else if(msg.type==='chat'){
     addChat(msg.role,msg.text);
   }else if(msg.type==='error'){
@@ -685,7 +693,7 @@ function startGame(){
 
 function initGame(){
   fl=1;done=false;turn='hero';turnCount=0;
-  demonPtLeft=demonPtStartForFloor(1);demonActionsLeft=DEMON_ACTIONS_PER_TURN;selectedCard=-1;activeTab='mob';
+  demonPtLeft=demonPtStartForFloor(1);demonActionsLeft=DEMON_ACTIONS_PER_TURN;selectedCard=null;activeTab='mob';
   demonSkills=DEMON_SKILLS.map(s=>({...s}));
   deadEnemies=[];
   hero={hp:25,maxHp:25,atk:5,def:2,lv:1,exp:0,gold:0,barrier:0,
@@ -838,14 +846,15 @@ function bfsNextStep(ex,ey,tx,ty,m,others){
 // 状態同期
 // ================================================================
 function getState(){return{gmap,hero,enemies,items,traps,fl,done,staX,staY,turn,demonPtLeft,demonActionsLeft,turnCount,demonSkills,deadEnemies};}
-function syncState(){if(!vsAI)sendWS({type:'state_sync',state:getState()});}
+// logs：魔王側にだけ表示するログ（意図の適用結果など）
+function syncState(logs){if(!vsAI)sendWS({type:'state_sync',state:getState(),logs});}
 function applyStateSync(state){
   gmap=state.gmap;hero=state.hero;enemies=state.enemies;items=state.items;
   traps=state.traps;fl=state.fl;done=state.done;staX=state.staX;staY=state.staY;
   turn=state.turn;demonPtLeft=state.demonPtLeft;demonActionsLeft=state.demonActionsLeft??DEMON_ACTIONS_PER_TURN;turnCount=state.turnCount||0;
   demonSkills=state.demonSkills||DEMON_SKILLS.map(s=>({...s}));
   deadEnemies=state.deadEnemies||[];
-  selectedCard=-1;
+  selectedCard=null;
   if(!hero.rev||hero.rev.length!==ROWS)hero.rev=Array.from({length:ROWS},()=>Array(COLS).fill(false));
   else hero.rev=hero.rev.map(row=>Array.from(row));
   render();
@@ -1072,7 +1081,7 @@ function updateWaitDisplay(){
 
 let currentTab='mob';
 function switchTab(tab){
-  currentTab=tab;selectedCard=-1;
+  currentTab=tab;selectedCard=null;
   document.getElementById('tabMob').className='tab'+(tab==='mob'?' on':'');
   document.getElementById('tabSpecial').className='tab'+(tab==='special'?' on':'');
   document.getElementById('tabTrap').className='tab'+(tab==='trap'?' on':'');
@@ -1295,7 +1304,7 @@ function endHeroTurn(){
     log('⚔ 勇者のターン','b');
     if(vsAI&&myRole==='demon')setTimeout(()=>heroAI(),700);
   }else{
-    demonActionsLeft=DEMON_ACTIONS_PER_TURN;turn='demon';selectedCard=-1;render();syncState();
+    demonActionsLeft=DEMON_ACTIONS_PER_TURN;turn='demon';selectedCard=null;render();syncState();
     log('👿 魔王のターン','p');
     if(vsAI&&myRole==='hero')setTimeout(()=>demonAI(),700);
   }
@@ -1368,65 +1377,124 @@ function getPlaceableTiles(){
     dist(t,hero)>=4);
 }
 
+// ================================================================
+// 魔王の行動：意図送信 → マスター適用
+// 魔王クライアントは状態を直接書き換えず「やりたいこと（意図）」だけを送る。
+// 勇者側（マスター）が検証・適用し、state_sync で全体に配信する。
+// 両者が同時に状態を書き換えて上書きし合う事故を防ぐための仕組み。
+// ================================================================
+function findDemonCard(id){return [...MON_CARDS,...SPECIAL_MON_CARDS,...TRAP_CARDS].find(c=>c.id===id);}
+// 通常モンスターはフロア制限あり。特殊モンスター・罠は全フロアで使える
+function cardAllowedOnFloor(c,f){return !MON_CARDS.includes(c)||FLOOR_ENEMY_TABLE[Math.min(f,5)].includes(c.stype);}
+
+// ---- 魔王側の操作（意図を送るだけで、状態は書き換えない）----
+function sendDemonIntent(intent){
+  if(vsAI){ // AI対戦では自分自身がマスター
+    applyDemonIntent(intent).forEach(([t,c])=>log(t,c));
+    render();updateWaitDisplay();
+    return;
+  }
+  sendWS({type:'demon_intent',intent});
+}
+
 function deploySelected(){
   if(done||turn!=='demon'||myRole!=='demon')return;
   if(demonActionsLeft<=0||demonPtLeft<minCardCost(fl)){endDemonTurn();return;}
   if(!selectedCard){log('カードを選んでください','o');return;}
-  const allCards=[...MON_CARDS,...SPECIAL_MON_CARDS,...TRAP_CARDS];
-  const c=allCards.find(x=>x.id===selectedCard);
+  const c=findDemonCard(selectedCard);
   if(!c||demonPtLeft<c.cost){log('ポイントが足りない！','o');return;}
-  const tiles=getPlaceableTiles();
-  if(!tiles.length){log('配置できる場所がない','o');return;}
-  const pos=tiles[rng(0,tiles.length-1)];
-  demonPtLeft-=c.cost;
-  demonActionsLeft--;
-  if(c.stype){
-    const hp=c.hp+fl;
-    enemies.push({x:pos.x,y:pos.y,stype:c.stype,name:c.name,hp,maxHp:hp,atk:c.atk+Math.ceil(fl/2),def:c.def,exp:c.exp,gold:c.gold});
-    log('👿 '+c.name+'召喚！（残'+demonPtLeft+'pt・配置'+demonActionsLeft+'回）','p');
-  }else{
-    traps.push({x:pos.x,y:pos.y,trapType:c.trapType,triggered:false});
-    log('👿 '+c.name+'設置！（残'+demonPtLeft+'pt・配置'+demonActionsLeft+'回）','p');
-  }
-  selectedCard=null;render();
-  if(!vsAI)sendWS({type:'demon_action',state:getState()});
-  if(demonActionsLeft<=0){setTimeout(()=>endDemonTurn(),300);}
+  sendDemonIntent({action:'deploy',cardId:c.id});
+  selectedCard=null;renderDemonPanel();
 }
 
 function useDemonSkill(sk){
-  // ポイント0時は勇者ターン中でもスキル割り込み可能
+  // 配置できないターン（自動スキップ中）は勇者ターン中でも割り込み発動できる
   if(done||myRole!=='demon'||sk.cd>0)return;
   if(turn!=='demon'&&demonCanDeploy())return; // 配置できる時は自分のターンのみ
+  sendDemonIntent({action:'skill',skillId:sk.id});
+}
+
+function endDemonTurn(){
+  if(done||turn!=='demon'||myRole!=='demon')return;
+  selectedCard=null;
+  sendDemonIntent({action:'end_turn'});
+}
+
+// ---- マスター側の適用（勇者クライアント、またはAI対戦のローカル）----
+// 届いた時点で状況が変わっている可能性があるので、必ずここで検証し直す。
+// 戻り値は魔王側に表示するログ [[本文,色クラス],...]
+function applyDemonIntent(intent){
+  const out=[];
+  if(done||!intent)return out;
+  if(intent.action==='deploy'){
+    if(turn!=='demon')return out;
+    const c=findDemonCard(intent.cardId);
+    // 選んだ後に階段を下りていた場合など、フロア制限に引っかかることがある
+    if(!c||!cardAllowedOnFloor(c,fl)){out.push(['このフロアでは使えないカード','o']);return out;}
+    if(demonActionsLeft<=0){out.push(['このターンはもう配置できない','o']);return out;}
+    if(demonPtLeft<c.cost){out.push(['ポイントが足りない！','o']);return out;}
+    const tiles=getPlaceableTiles();
+    if(!tiles.length){out.push(['配置できる場所がない','o']);return out;}
+    applyDemonDeploy(c,tiles[rng(0,tiles.length-1)],out,'');
+    // 配置枠を使い切った／もう何も買えないなら自動でターン終了
+    if(demonActionsLeft<=0||!demonCanDeploy())finishDemonTurn(out);
+  }else if(intent.action==='skill'){
+    const sk=demonSkills&&demonSkills.find(s=>s.id===intent.skillId);
+    if(!sk||sk.cd>0)return out;
+    if(turn!=='demon'&&demonCanDeploy())return out;
+    applyDemonSkill(sk,out,'');
+  }else if(intent.action==='end_turn'){
+    if(turn!=='demon')return out;
+    finishDemonTurn(out);
+  }
+  return out;
+}
+
+function applyDemonDeploy(c,pos,out,tag){
+  demonPtLeft-=c.cost;
+  demonActionsLeft--;
+  const rest='（残'+demonPtLeft+'pt・配置'+demonActionsLeft+'回）';
+  if(c.stype){
+    const hp=c.hp+fl;
+    enemies.push({x:pos.x,y:pos.y,stype:c.stype,name:c.name,hp,maxHp:hp,atk:c.atk+Math.ceil(fl/2),def:c.def,exp:c.exp,gold:c.gold});
+    out.push(['👿 '+tag+c.name+'召喚！'+rest,'p']);
+  }else{
+    traps.push({x:pos.x,y:pos.y,trapType:c.trapType,triggered:false});
+    out.push(['👿 '+tag+c.name+'設置！'+rest,'p']);
+  }
+}
+
+// スキル効果の本体（人間の魔王・AI魔王で共通）。
+// 発動できなかった場合は false を返し、CDも消費しない
+function applyDemonSkill(sk,out,tag){
   if(sk.type==='quake'){
     enemies.forEach(e=>{e.atk+=2;e._atkBuff=(e._atkBuff||0)+2;}); // 2Tに短縮
-    log('🌋 地震！全モンスターATK+2（2T）','p');
+    out.push(['🌋 '+tag+'地震！全モンスターATK+2（2T）','p']);
   }else if(sk.type==='curse'){
     hero.atk_debuff=(hero.atk_debuff||0)+1;hero._weakTimer=(hero._weakTimer||0)+3; // -1に緩和
-    log('💜 呪い！勇者のATK-1（3T）','p');
+    out.push(['💜 '+tag+'呪い！勇者のATK-1（3T）','p']);
   }else if(sk.type==='revive'){
-    if(!deadEnemies.length){log('復活できる敵がいない','o');return;}
+    if(!deadEnemies.length){out.push(['復活できる敵がいない','o']);return false;}
+    const tiles=getPlaceableTiles();if(!tiles.length){out.push(['配置場所なし','o']);return false;}
     const base=deadEnemies[deadEnemies.length-1];
-    const tiles=getPlaceableTiles();if(!tiles.length){log('配置場所なし','o');return;}
     const pos=tiles[rng(0,tiles.length-1)];
     const hp=Math.ceil(base.maxHp/2);
     enemies.push({...base,x:pos.x,y:pos.y,hp,maxHp:hp});
     deadEnemies.pop();
-    log('💀 '+base.name+'を復活！（HP半分）','p');
+    out.push(['💀 '+tag+base.name+'を復活！（HP半分）','p']);
   }else if(sk.type==='veil'){
     traps.forEach(t=>{t.triggered=false;});
-    log('🌫 隠蔽！全罠をリセット！','p');
-  }
-  // 新スキルの処理
-  if(sk.type==='darkness'){
+    out.push(['🌫 '+tag+'隠蔽！全罠をリセット！','p']);
+  }else if(sk.type==='darkness'){
     hero.darkness=2; // 2Tに緩和
-    log('🌑 暗闇！勇者の視野が2T狭まった！','p');
+    out.push(['🌑 '+tag+'暗闇！勇者の視野が2T狭まった！','p']);
   }else if(sk.type==='seal'){
     hero.sealedStairs=2; // 2Tに短縮
-    log('🔒 封鎖！階段が2T使えない！','p');
+    out.push(['🔒 '+tag+'封鎖！階段が2T使えない！','p']);
   }else if(sk.type==='plunder'){
     const stolen=Math.floor((hero.gold||0)/3); // 1/3に緩和
     hero.gold=Math.max(0,(hero.gold||0)-stolen);
-    log('💰 略奪！勇者のGOLD-'+stolen,'p');
+    out.push(['💰 '+tag+'略奪！勇者のGOLD-'+stolen,'p']);
   }else if(sk.type==='magnet'){
     // 5マス以上離れた敵のみ移動（隣接・近接は動かない）
     const tiles=floorTiles(gmap,[]).filter(t=>
@@ -1438,24 +1506,15 @@ function useDemonSkill(sk){
       if(e.isBoss||dist(e,hero)<5)return; // 近くの敵は動かない
       if(tiles.length){const p=tiles[rng(0,tiles.length-1)];e.x=p.x;e.y=p.y;moved++;}
     });
-    log('🧲 引き寄せ！'+moved+'体が接近した！','p');
+    out.push(['🧲 '+tag+'引き寄せ！'+moved+'体が接近した！','p']);
   }
-  sk.cd=sk.baseCd;render();
-  if(!vsAI){
-    // 自動スキップ中の割り込み発動は勇者ターンのまま継続（ターン消費なし）
-    const msg = turn==='hero'
-      ? {type:'state_sync', state:getState()}      // 割り込み：状態同期のみ
-      : {type:'demon_action', state:getState()};   // 自ターン：通常の同期
-    sendWS(msg);
-  }
+  sk.cd=sk.baseCd;
+  return true;
 }
 
-function endDemonTurn(){
-  if(done||turn!=='demon')return;
-  if(!vsAI&&myRole!=='demon')return;
-  turn='hero';selectedCard=null;render();
-  if(!vsAI)sendWS({type:'demon_action',state:getState()});
-  log('⚔ 勇者のターン','b');
+function finishDemonTurn(out){
+  turn='hero';selectedCard=null;
+  out.push(['⚔ 勇者のターン','b']);
   if(vsAI&&myRole==='demon')setTimeout(()=>heroAI(),700);
 }
 
@@ -1464,30 +1523,22 @@ function endDemonTurn(){
 // ================================================================
 function demonAI(){
   if(done||turn!=='demon')return;
-  const allCards=[...MON_CARDS,...SPECIAL_MON_CARDS,...TRAP_CARDS];
-  const floorAllowed=FLOOR_ENEMY_TABLE[Math.min(fl,5)];
-  const affordable=allCards.filter(c=>c.cost<=demonPtLeft);
-  if(affordable.length>0&&demonPtLeft>0&&demonActionsLeft>0){
-    const monCards=affordable.filter(c=>c.stype&&floorAllowed.includes(c.stype));
+  // AI対戦はローカルが自分自身のマスターなので、意図を介さず直接適用する
+  const affordable=[...MON_CARDS,...SPECIAL_MON_CARDS,...TRAP_CARDS]
+    .filter(c=>c.cost<=demonPtLeft&&cardAllowedOnFloor(c,fl));
+  if(affordable.length>0&&demonActionsLeft>0){
+    const monCards=affordable.filter(c=>MON_CARDS.includes(c));
     const pick=(monCards.length>0&&rng(0,2)>0)?monCards[rng(0,monCards.length-1)]:affordable[rng(0,affordable.length-1)];
     const tiles=getPlaceableTiles();
     if(tiles.length>0){
+      // 勇者から近すぎず遠すぎない位置（距離順で20〜70%の帯）に置く
       tiles.sort((a,b)=>dist(a,hero)-dist(b,hero));
       const lo=Math.floor(tiles.length*0.2);
       const hi=Math.max(lo+1,Math.floor(tiles.length*0.7));
       const range=tiles.slice(lo,hi);
-      const pos=range[rng(0,range.length-1)];
-      demonPtLeft-=pick.cost;
-      demonActionsLeft--;
-      if(pick.stype){
-        const hp=pick.hp+fl;
-        enemies.push({x:pos.x,y:pos.y,stype:pick.stype,name:pick.name,hp,maxHp:hp,atk:pick.atk+Math.ceil(fl/2),def:pick.def,exp:pick.exp,gold:pick.gold});
-        log('👿 [AI] '+pick.name+'召喚！（残'+demonPtLeft+'pt・配置'+demonActionsLeft+'回）','p');
-      }else{
-        traps.push({x:pos.x,y:pos.y,trapType:pick.trapType,triggered:false});
-        log('👿 [AI] '+pick.name+'設置！（残'+demonPtLeft+'pt・配置'+demonActionsLeft+'回）','p');
-      }
-      render();
+      const out=[];
+      applyDemonDeploy(pick,range[rng(0,range.length-1)],out,'[AI] ');
+      out.forEach(([t,c])=>log(t,c));render();
       if(demonPtLeft>0&&demonActionsLeft>0){setTimeout(()=>demonAI(),500);return;}
     }
   }
@@ -1495,8 +1546,8 @@ function demonAI(){
   demonSkillAI();
   setTimeout(()=>{
     if(done||turn!=='demon')return;
-    turn='hero';selectedCard=null;render();
-    log('⚔ 勇者のターン','b');
+    const out=[];finishDemonTurn(out);
+    out.forEach(([t,c])=>log(t,c));render();
   },500);
 }
 
@@ -1505,47 +1556,10 @@ function demonSkillAI(){
   const usable=demonSkills.filter(sk=>sk.cd===0);
   if(!usable.length||rng(0,2)!==0)return;
   const sk=usable[rng(0,usable.length-1)];
-  if(sk.type==='quake'){
-    enemies.forEach(e=>{e.atk+=2;});
-    log('🌋 [AI] 地震！全モンスターATK+2！','p');
-  }else if(sk.type==='curse'){
-    hero.atk_debuff=(hero.atk_debuff||0)+1;hero._weakTimer=(hero._weakTimer||0)+3;
-    log('💜 [AI] 呪い！勇者ATK-1（3T）','p');
-  }else if(sk.type==='revive'){
-    if(!deadEnemies.length)return;
-    const base=deadEnemies[deadEnemies.length-1];
-    const tiles=getPlaceableTiles();if(!tiles.length)return;
-    const pos=tiles[rng(0,tiles.length-1)];
-    const hp=Math.ceil(base.maxHp/2);
-    enemies.push({...base,x:pos.x,y:pos.y,hp,maxHp:hp});
-    deadEnemies.pop();
-    log('💀 [AI] '+base.name+'復活！','p');
-  }else if(sk.type==='veil'){
-    traps.forEach(t=>{t.triggered=false;});
-    log('🌫 [AI] 隠蔽！全罠リセット！','p');
-  }else if(sk.type==='darkness'){
-    hero.darkness=2;
-    log('🌑 [AI] 暗闇！','p');
-  }else if(sk.type==='seal'){
-    hero.sealedStairs=2;
-    log('🔒 [AI] 封鎖！階段2T封印！','p');
-  }else if(sk.type==='plunder'){
-    const stolen=Math.floor((hero.gold||0)/3);
-    hero.gold=Math.max(0,(hero.gold||0)-stolen);
-    log('💰 [AI] 略奪！GOLD-'+stolen,'p');
-  }else if(sk.type==='magnet'){
-    const tiles=floorTiles(gmap,[]).filter(t=>
-      dist(t,hero)>=2&&dist(t,hero)<=4&&
-      !enemies.find(en=>en.x===t.x&&en.y===t.y)&&
-      !(hero.x===t.x&&hero.y===t.y));
-    let moved=0;
-    enemies.forEach(e=>{
-      if(e.isBoss||dist(e,hero)<5)return;
-      if(tiles.length){const p=tiles[rng(0,tiles.length-1)];e.x=p.x;e.y=p.y;moved++;}
-    });
-    log('🧲 [AI] 引き寄せ！'+moved+'体接近！','p');
-  }
-  sk.cd=sk.baseCd;render();
+  const out=[];
+  // 不発（復活対象なし等）の時は何も表示しない
+  if(applyDemonSkill(sk,out,'[AI] '))out.forEach(([t,c])=>log(t,c));
+  render();
 }
 
 // ================================================================

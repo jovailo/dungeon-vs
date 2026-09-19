@@ -55,9 +55,6 @@ body{background:#08080f;display:flex;justify-content:center;padding:12px;font-fa
 .youbadge{font-size:9px;padding:1px 5px;border-radius:3px;background:#f5d04a20;color:#f5d04a;margin-left:4px}
 .pname{font-size:13px;font-weight:500;letter-spacing:1px;display:flex;align-items:center;gap:4px}
 #p1stat .pname{color:#6ee7f7}#p2stat .pname{color:#d080f0}
-.tbadge{font-size:10px;padding:1px 7px;border-radius:3px;display:none}
-#p1stat.active .tbadge{display:inline;background:#6ee7f720;color:#6ee7f7}
-#p2stat.active .tbadge{display:inline;background:#d080f020;color:#d080f0}
 .prow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .ps{font-size:11px;display:flex;align-items:center;gap:3px}
 .pl{color:#444}.pv{font-weight:500;min-width:16px}
@@ -100,12 +97,8 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
 #deployInfo{font-size:10px;color:#555;text-align:center;line-height:1.5}
 #deployBtn{width:100%;background:#1e0a30;border:1px solid #7030b0;border-radius:4px;padding:5px;font-size:11px;color:#d080f0;cursor:pointer;font-family:'Courier New',monospace;letter-spacing:1px;text-align:center}
 #deployBtn:hover{background:#2a1040}#deployBtn:disabled{opacity:.3;cursor:default}
-#waitBtn{width:100%;margin-top:4px;background:#141419;border:1px solid #3a3a44;border-radius:4px;padding:5px;font-size:11px;color:#8a8a95;cursor:pointer;font-family:'Courier New',monospace;letter-spacing:1px;text-align:center}
-#waitBtn:hover{background:#1e1e26;color:#b0b0bb}
 /* 魔王スキル */
 #demonSkillRow{display:flex;gap:3px;flex-wrap:wrap;margin-top:2px}
-#waitTurn{background:#0a0a18;border:1px solid #2a2a3a;border-radius:6px;padding:10px;font-size:11px;color:#555;text-align:center;display:none;line-height:2}
-#waitTurn.show{display:block}
 #log{background:#0a0a14;border-radius:5px;padding:7px;font-size:10px;height:80px;overflow-y:auto;display:flex;flex-direction:column-reverse}
 .lm{color:#555;line-height:1.7}.lm.g{color:#5dbb8a}.lm.r{color:#e07070}.lm.y{color:#f5d04a}.lm.b{color:#6ab0e0}.lm.p{color:#c08af0}.lm.o{color:#f0a060}
 #chatArea{background:#0a0a14;border-radius:5px;padding:6px}
@@ -243,7 +236,7 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
 <div id="gameArea">
   <div id="topbar">
     <div class="pstat" id="p1stat">
-      <div class="pname">⚔ 勇者<span class="tbadge">YOUR TURN</span><span class="youbadge" id="you1" style="display:none">YOU</span></div>
+      <div class="pname">⚔ 勇者<span class="youbadge" id="you1" style="display:none">YOU</span></div>
       <div class="prow">
         <div class="ps"><span class="pl">HP</span><div class="hpbar"><div class="hpfill" id="hpf1"></div></div><span class="pv" id="hv1"></span></div>
         <div class="ps"><span class="pl">ATK</span><span class="pv" id="av1"></span></div>
@@ -256,7 +249,7 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
     </div>
     <div id="vsbox">VS</div>
     <div class="pstat" id="p2stat">
-      <div class="pname">👿 魔王<span class="tbadge">YOUR TURN</span><span class="youbadge" id="you2" style="display:none">YOU</span></div>
+      <div class="pname">👿 魔王<span class="youbadge" id="you2" style="display:none">YOU</span></div>
       <div class="prow">
         <div class="ps"><span class="pl">PT</span><span class="pv" id="ptVal">—</span></div>
         <div class="ps"><span class="pl">B</span><span class="pv" id="fl2">1</span><span class="pl">F</span></div>
@@ -281,9 +274,7 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
         <div id="cardGrid"></div>
         <div id="deployInfo">カードを選んでEnter</div>
         <button id="deployBtn" disabled>🎲 召喚（Enter）</button>
-        <button id="waitBtn">⏭ 待機（Space）</button>
       </div>
-      <div id="waitTurn">相手のターンです...<br><span style="font-size:9px;color:#333">相手が行動すると自動で切り替わります</span></div>
       <div id="log"></div>
       <div id="chatArea">
         <div id="chatLog"></div>
@@ -529,10 +520,8 @@ function onServerMessage(msg){
   }else if(msg.type==='demon_intent'){
     // 魔王の意図をマスター（勇者）が検証・適用し、結果を配信する
     if(myRole!=='hero')return;
-    const before=turn;
     const logs=applyDemonIntent(msg.intent);
-    render();updateWaitDisplay();
-    if(before==='demon'&&turn==='hero')log('⚔ 勇者のターン','b');
+    render();
     syncState(logs);
   }else if(msg.type==='chat'){
     addChat(msg.role,msg.text);
@@ -582,19 +571,22 @@ function demonPtStartForFloor(f){return Math.min(5+(f-1)*2,16);} // 5/7/9/11/13
 // 無限配置を防ぐため、あくまで「細く長く」の補充に留める
 const DEMON_REGEN_INTERVAL=5;
 const DEMON_REGEN_AMOUNT=1;
-// 1ターンに配置できるカード枚数の上限
-const DEMON_ACTIONS_PER_TURN=2;
+// ===== 魔王の配置枠（方式A）=====
+// 魔王ターンは無く、魔王はいつでも配置できる。代わりに配置できる回数を
+// 「配置枠」で制限する。勇者が1回行動するたびに増え、上限まで貯められる。
+// 勇者が速く動いても枠が貯まるだけなので、魔王が置いていかれることはない。
+const DEMON_SLOT_GAIN=1;   // 勇者の1行動ごとに増える配置枠
+const DEMON_SLOT_CAP=3;    // 貯められる配置枠の上限（＝一度に出せる最大枚数）
+const DEMON_SLOT_START=1;  // ゲーム開始・フロア突入時の配置枠（勇者の最初の行動で+1される）
+
+// AI対戦で、AI勇者が次の行動をするまでの間隔（ミリ秒）。人間の魔王が配置を考える時間になる
+const HERO_AI_INTERVAL=1000;
 
 // そのフロアで買える最安カードのコスト（フロア制限のあるモンスターを考慮）
 function minCardCost(f){
   const allowed=FLOOR_ENEMY_TABLE[Math.min(f,5)];
   const usable=[...MON_CARDS.filter(c=>allowed.includes(c.stype)),...SPECIAL_MON_CARDS,...TRAP_CARDS];
   return Math.min(...usable.map(c=>c.cost));
-}
-// 魔王が「配置」で行動できるか。買えるカードが無い／置ける場所が無いなら false。
-// false のときは魔王ターンを自動スキップし、勇者を待たせない
-function demonCanDeploy(){
-  return demonPtLeft>=minCardCost(fl)&&getPlaceableTiles().length>0;
 }
 
 // フロアごとの出現モンスター（魔王が召喚できる種類も同じテーブル）
@@ -666,7 +658,7 @@ const PAL={
   fog:'#08080f',fogV:'rgba(0,0,0,0.65)'
 };
 
-let gmap,hero,enemies,items,traps,fl,done,staX,staY,turn,demonPtLeft,demonActionsLeft,selectedCard,activeTab,turnCount;
+let gmap,hero,enemies,items,traps,fl,done,staX,staY,demonPtLeft,demonSlots,selectedCard,activeTab,turnCount;
 let demonSkills,deadEnemies; // 魔王スキル状態、倒された敵リスト
 
 function rng(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
@@ -692,8 +684,8 @@ function startGame(){
 }
 
 function initGame(){
-  fl=1;done=false;turn='hero';turnCount=0;
-  demonPtLeft=demonPtStartForFloor(1);demonActionsLeft=DEMON_ACTIONS_PER_TURN;selectedCard=null;activeTab='mob';
+  fl=1;done=false;turnCount=0;
+  demonPtLeft=demonPtStartForFloor(1);demonSlots=DEMON_SLOT_START;selectedCard=null;activeTab='mob';
   demonSkills=DEMON_SKILLS.map(s=>({...s}));
   deadEnemies=[];
   hero={hp:25,maxHp:25,atk:5,def:2,lv:1,exp:0,gold:0,barrier:0,
@@ -705,7 +697,7 @@ function initGame(){
   render();
   log('ゲーム開始！B'+MAX_FLOOR+'Fのボスを倒せ！','b');
   if(!vsAI){setTimeout(()=>syncState(),500);}
-  else if(myRole==='demon'){setTimeout(()=>heroAI(),1200);}
+  else if(myRole==='demon'){setTimeout(()=>heroAI(),HERO_AI_INTERVAL+200);}
 }
 
 function loadFloor(){
@@ -845,22 +837,23 @@ function bfsNextStep(ex,ey,tx,ty,m,others){
 // ================================================================
 // 状態同期
 // ================================================================
-function getState(){return{gmap,hero,enemies,items,traps,fl,done,staX,staY,turn,demonPtLeft,demonActionsLeft,turnCount,demonSkills,deadEnemies};}
+function getState(){return{gmap,hero,enemies,items,traps,fl,done,staX,staY,demonPtLeft,demonSlots,turnCount,demonSkills,deadEnemies};}
 // logs：魔王側にだけ表示するログ（意図の適用結果など）
 function syncState(logs){if(!vsAI)sendWS({type:'state_sync',state:getState(),logs});}
 function applyStateSync(state){
   gmap=state.gmap;hero=state.hero;enemies=state.enemies;items=state.items;
   traps=state.traps;fl=state.fl;done=state.done;staX=state.staX;staY=state.staY;
-  turn=state.turn;demonPtLeft=state.demonPtLeft;demonActionsLeft=state.demonActionsLeft??DEMON_ACTIONS_PER_TURN;turnCount=state.turnCount||0;
+  demonPtLeft=state.demonPtLeft;demonSlots=state.demonSlots??0;turnCount=state.turnCount||0;
   demonSkills=state.demonSkills||DEMON_SKILLS.map(s=>({...s}));
   deadEnemies=state.deadEnemies||[];
-  selectedCard=null;
+  // 勇者が動くたびに同期が届くので、魔王のカード選択は維持する。
+  // ただしフロアが変わった・PTが足りなくなった等で使えなくなったら外す
+  const sc=selectedCard&&findDemonCard(selectedCard);
+  if(!sc||!cardAllowedOnFloor(sc,fl)||demonPtLeft<sc.cost)selectedCard=null;
   if(!hero.rev||hero.rev.length!==ROWS)hero.rev=Array.from({length:ROWS},()=>Array(COLS).fill(false));
   else hero.rev=hero.rev.map(row=>Array.from(row));
   render();
   if(done&&state.endTitle){showOverlay(state.endTitle,state.endMsg,state.endColor);return;}
-  if(done)return;
-  updateWaitDisplay();
 }
 
 // ================================================================
@@ -879,7 +872,7 @@ function drawSprite(type,x,y){
     ctx.fillStyle='#f5d04a';ctx.fillRect(14,5,2,10);ctx.fillRect(12,7,5,2);
     ctx.fillStyle=PAL.heroD;ctx.fillRect(6,17,3,3);ctx.fillRect(11,17,3,3);
     ctx.fillStyle='#f5d04a';ctx.fillRect(7,2,6,2);
-    if(turn==='hero'){ctx.strokeStyle='#6ee7f7';ctx.lineWidth=1.5;ctx.strokeRect(1,1,TS-2,TS-2);}
+    ctx.strokeStyle='#6ee7f7';ctx.lineWidth=1.5;ctx.strokeRect(1,1,TS-2,TS-2);
   }else if(type==='slime'){
     ctx.fillStyle=PAL.slimeD;ctx.fillRect(px+4,py+12,12,6);ctx.fillStyle=PAL.slime;ctx.fillRect(px+3,py+7,14,10);
     ctx.fillStyle='#80ff80';ctx.fillRect(px+5,py+5,10,6);ctx.fillStyle='#000';ctx.fillRect(px+7,py+8,2,3);ctx.fillRect(px+11,py+8,2,3);
@@ -1044,7 +1037,7 @@ function updateUI(){
     d.className='sk p1sk'+(sk.cd===0?' ready':' cooldown');
     d.title=sk.desc+(sk.cd>0?' CD:'+sk.cd:'');
     d.innerHTML=sk.icon+' '+sk.name+(sk.cd>0?'<span class="cdnum">'+sk.cd+'</span>':'');
-    d.onclick=()=>{if(myRole==='hero'&&turn==='hero'&&sk.cd===0)useHeroSkill(sk);};
+    d.onclick=()=>{if(myRole==='hero'&&sk.cd===0)useHeroSkill(sk);};
     sk1.appendChild(d);
   });
   // 魔王スキル
@@ -1054,29 +1047,19 @@ function updateUI(){
     d.className='sk dsk'+(sk.cd===0?' ready':' cooldown');
     d.title=sk.desc+(sk.cd>0?' CD:'+sk.cd:'');
     d.innerHTML=sk.icon+' '+sk.name+(sk.cd>0?'<span class="cdnum">'+sk.cd+'</span>':'');
-    d.onclick=()=>{if(myRole==='demon'&&turn==='demon'&&sk.cd===0)useDemonSkill(sk);};
+    d.onclick=()=>{if(myRole==='demon'&&sk.cd===0)useDemonSkill(sk);};
     dsr.appendChild(d);
   });
+  // 魔王ターンは無い。勇者は自分のペースで進み、魔王はいつでも配置・スキルを使える
   const tb=document.getElementById('turnbar');
-  if(turn==='hero'){
-    tb.className='t1';tb.textContent='⚔ 勇者のターン (T'+turnCount+')';
-    document.getElementById('p1stat').className='pstat active';
-    document.getElementById('p2stat').className='pstat';
-    document.getElementById('demonPanel').classList.remove('show');
-    ['bu','bl','bd','br'].forEach(id=>document.getElementById(id).className='db t1a');
+  if(myRole==='demon'){
+    tb.className='t2';tb.textContent='👿 配置枠 '+demonSlots+'/'+DEMON_SLOT_CAP+'・残'+demonPtLeft+'pt (T'+turnCount+')';
+    document.getElementById('demonPanel').classList.add('show');renderDemonPanel();
   }else{
-    tb.className='t2';tb.textContent='👿 魔王のターン（残'+demonPtLeft+'pt）';
-    document.getElementById('p1stat').className='pstat';
-    document.getElementById('p2stat').className='pstat active';
-    ['bu','bl','bd','br'].forEach(id=>document.getElementById(id).className='db');
-    if(myRole==='demon'){document.getElementById('demonPanel').classList.add('show');renderDemonPanel();}
+    tb.className='t1';tb.textContent='⚔ 探索中 (T'+turnCount+')';
+    document.getElementById('demonPanel').classList.remove('show');
   }
-  updateWaitDisplay();
-}
-
-function updateWaitDisplay(){
-  const isMyTurn=(turn==='hero'&&myRole==='hero')||(turn==='demon'&&myRole==='demon');
-  document.getElementById('waitTurn').className=isMyTurn?'':'show';
+  ['bu','bl','bd','br'].forEach(id=>document.getElementById(id).className=myRole==='hero'?'db t1a':'db');
 }
 
 let currentTab='mob';
@@ -1089,15 +1072,16 @@ function switchTab(tab){
 }
 
 function renderDemonPanel(){
-  document.getElementById('ptLabel2').textContent='残'+demonPtLeft+'pt ／ 配置'+demonActionsLeft+'/'+DEMON_ACTIONS_PER_TURN;
+  document.getElementById('ptLabel2').textContent='残'+demonPtLeft+'pt ／ 配置枠'+demonSlots+'/'+DEMON_SLOT_CAP;
   const grid=document.getElementById('cardGrid');grid.innerHTML='';
   const cards=currentTab==='mob'?MON_CARDS:currentTab==='special'?SPECIAL_MON_CARDS:TRAP_CARDS;
   // フロアで使用可能なカードに絞る（通常モンスターはテーブルで制限）
   const allowed=FLOOR_ENEMY_TABLE[Math.min(fl,5)];
-  const actionsGone=demonActionsLeft<=0;
+  const noSlot=demonSlots<=0;
   cards.forEach((c,i)=>{
     if(currentTab==='mob'&&!allowed.includes(c.stype))return;
-    const ok=demonPtLeft>=c.cost&&!actionsGone;
+    // 配置枠が無くても選んでおける（枠が回復したらすぐ出せるように）
+    const ok=demonPtLeft>=c.cost;
     const d=document.createElement('div');
     d.className='card'+(selectedCard===c.id?' sel':'')+(ok?'':' nopt');
     let pips='';for(let j=0;j<c.cost;j++)pips+='<div class="cpip"></div>';
@@ -1107,9 +1091,11 @@ function renderDemonPanel(){
   });
   const btn=document.getElementById('deployBtn');
   const info=document.getElementById('deployInfo');
-  if(actionsGone||demonPtLeft<minCardCost(fl)){info.textContent=actionsGone?'配置制限に達した。Enterで終了':'PT不足。Enterで終了';btn.textContent='✓ ターン終了';btn.disabled=false;}
-  else if(selectedCard){info.textContent='ランダム配置 → Enter';btn.textContent='🎲 召喚（Enter）';btn.disabled=false;}
-  else{info.textContent='カードを選んでEnter／Spaceで待機';btn.textContent='🎲 召喚（Enter）';btn.disabled=true;}
+  btn.textContent='🎲 召喚（Enter）';
+  if(demonPtLeft<minCardCost(fl)){info.textContent='PT不足（'+DEMON_REGEN_INTERVAL+'ターンごとに+'+DEMON_REGEN_AMOUNT+'）';btn.disabled=true;}
+  else if(noSlot){info.textContent='配置枠の回復待ち（勇者が動くと+'+DEMON_SLOT_GAIN+'）';btn.disabled=true;}
+  else if(selectedCard){info.textContent='ランダム配置 → Enter';btn.disabled=false;}
+  else{info.textContent='カードを選んでEnter';btn.disabled=true;}
 }
 
 function log(t,c){
@@ -1122,7 +1108,7 @@ function log(t,c){
 // 勇者アクション
 // ================================================================
 function heroMove(dx,dy){
-  if(done||turn!=='hero'||myRole!=='hero')return;
+  if(done||myRole!=='hero')return;
   // 足止め罠の効果
   if(hero.skip>0){hero.skip--;log('足止め！1ターン行動できない','o');endHeroTurn();return;}
   const nx=hero.x+dx,ny=hero.y+dy;
@@ -1137,7 +1123,7 @@ function heroMove(dx,dy){
     if(fl===MAX_FLOOR&&enemies.some(e=>e.isBoss)){log('⚠ ボスを倒すまで進めない！','r');return;}
     if(hero.sealedStairs>0){log('🔒 階段が封鎖されている！（残'+hero.sealedStairs+'T）','r');return;}
     log('▼ 階段！B'+(fl+1)+'Fへ','g');
-    fl++;demonPtLeft=demonPtStartForFloor(fl);demonActionsLeft=DEMON_ACTIONS_PER_TURN;loadFloor();endHeroTurn();return;
+    fl++;demonPtLeft=demonPtStartForFloor(fl);demonSlots=DEMON_SLOT_START;loadFloor();endHeroTurn();return;
   }
   endHeroTurn();
 }
@@ -1230,7 +1216,7 @@ function lvUp(){
 }
 
 function useHeroSkill(sk){
-  if(done||turn!=='hero'||myRole!=='hero'||sk.cd>0)return;
+  if(done||myRole!=='hero'||sk.cd>0)return;
   if(sk.type==='aoe'){
     let hits=0;
     [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]].forEach(([dy,dx])=>{
@@ -1287,27 +1273,25 @@ function endHeroTurn(){
   // 魔王スキルのCDを減らす
   if(demonSkills)demonSkills.forEach(sk=>{if(sk.cd>0)sk.cd--;});
   enemyAI();if(done)return;
+  // 地震のATK上昇は、敵の行動2回分で元に戻す
+  enemies.forEach(e=>{if(e._atkBuffT>0&&--e._atkBuffT===0){e.atk-=e._atkBuff;e._atkBuff=0;}});
+  const toDemon=[]; // 魔王側にだけ表示するログ
   // 案B：一定ターンごとに魔王ポイントを少しだけ再生（保有上限まで）
   if(turnCount%DEMON_REGEN_INTERVAL===0){
     const cap=demonPtCapForFloor(fl);
     if(demonPtLeft<cap){
       const gain=Math.min(DEMON_REGEN_AMOUNT,cap-demonPtLeft);
       demonPtLeft+=gain;
-      if(myRole==='demon')log('⚡ 魔王POWER +'+gain+'（'+demonPtLeft+'/'+cap+'）','p');
+      toDemon.push(['⚡ 魔王POWER +'+gain+'（'+demonPtLeft+'/'+cap+'）','p']);
     }
   }
-  if(!demonCanDeploy()){
-    // 配置できるカードが無いターンは自動スキップし、勇者を待たせない
-    // （スキルは勇者ターン中でも割り込み発動できる）
-    turn='hero';render();syncState();
-    log('（魔王は配置できないため自動スキップ）','o');
-    log('⚔ 勇者のターン','b');
-    if(vsAI&&myRole==='demon')setTimeout(()=>heroAI(),700);
-  }else{
-    demonActionsLeft=DEMON_ACTIONS_PER_TURN;turn='demon';selectedCard=null;render();syncState();
-    log('👿 魔王のターン','p');
-    if(vsAI&&myRole==='hero')setTimeout(()=>demonAI(),700);
-  }
+  // 方式A：勇者が1回行動するたびに魔王の配置枠が増える（上限まで貯められる）
+  demonSlots=Math.min(DEMON_SLOT_CAP,demonSlots+DEMON_SLOT_GAIN);
+  // 魔王ターンは無い。勇者はそのまま次の行動に移れる
+  if(vsAI&&myRole==='demon')toDemon.forEach(([t,c])=>log(t,c));
+  render();syncState(toDemon);
+  if(vsAI&&myRole==='hero')setTimeout(()=>demonAI(),400);
+  if(vsAI&&myRole==='demon')setTimeout(()=>heroAI(),HERO_AI_INTERVAL);
 }
 
 // ================================================================
@@ -1391,16 +1375,17 @@ function cardAllowedOnFloor(c,f){return !MON_CARDS.includes(c)||FLOOR_ENEMY_TABL
 function sendDemonIntent(intent){
   if(vsAI){ // AI対戦では自分自身がマスター
     applyDemonIntent(intent).forEach(([t,c])=>log(t,c));
-    render();updateWaitDisplay();
+    render();
     return;
   }
   sendWS({type:'demon_intent',intent});
 }
 
+// 魔王はいつでも操作できる（魔王ターンは無い）
 function deploySelected(){
-  if(done||turn!=='demon'||myRole!=='demon')return;
-  if(demonActionsLeft<=0||demonPtLeft<minCardCost(fl)){endDemonTurn();return;}
+  if(done||myRole!=='demon')return;
   if(!selectedCard){log('カードを選んでください','o');return;}
+  if(demonSlots<=0){log('配置枠がない（勇者が動くと回復）','o');return;}
   const c=findDemonCard(selectedCard);
   if(!c||demonPtLeft<c.cost){log('ポイントが足りない！','o');return;}
   sendDemonIntent({action:'deploy',cardId:c.id});
@@ -1408,16 +1393,8 @@ function deploySelected(){
 }
 
 function useDemonSkill(sk){
-  // 配置できないターン（自動スキップ中）は勇者ターン中でも割り込み発動できる
   if(done||myRole!=='demon'||sk.cd>0)return;
-  if(turn!=='demon'&&demonCanDeploy())return; // 配置できる時は自分のターンのみ
   sendDemonIntent({action:'skill',skillId:sk.id});
-}
-
-function endDemonTurn(){
-  if(done||turn!=='demon'||myRole!=='demon')return;
-  selectedCard=null;
-  sendDemonIntent({action:'end_turn'});
 }
 
 // ---- マスター側の適用（勇者クライアント、またはAI対戦のローカル）----
@@ -1427,33 +1404,27 @@ function applyDemonIntent(intent){
   const out=[];
   if(done||!intent)return out;
   if(intent.action==='deploy'){
-    if(turn!=='demon')return out;
     const c=findDemonCard(intent.cardId);
-    // 選んだ後に階段を下りていた場合など、フロア制限に引っかかることがある
+    // 選んだ後に勇者が階段を下りていた場合など、フロア制限に引っかかることがある
     if(!c||!cardAllowedOnFloor(c,fl)){out.push(['このフロアでは使えないカード','o']);return out;}
-    if(demonActionsLeft<=0){out.push(['このターンはもう配置できない','o']);return out;}
+    // 魔王が連打して、同期が届く前に枠以上の意図を送ってきた場合もここで弾く
+    if(demonSlots<=0){out.push(['配置枠がない（勇者が動くと回復）','o']);return out;}
     if(demonPtLeft<c.cost){out.push(['ポイントが足りない！','o']);return out;}
     const tiles=getPlaceableTiles();
     if(!tiles.length){out.push(['配置できる場所がない','o']);return out;}
     applyDemonDeploy(c,tiles[rng(0,tiles.length-1)],out,'');
-    // 配置枠を使い切った／もう何も買えないなら自動でターン終了
-    if(demonActionsLeft<=0||!demonCanDeploy())finishDemonTurn(out);
   }else if(intent.action==='skill'){
     const sk=demonSkills&&demonSkills.find(s=>s.id===intent.skillId);
     if(!sk||sk.cd>0)return out;
-    if(turn!=='demon'&&demonCanDeploy())return out;
     applyDemonSkill(sk,out,'');
-  }else if(intent.action==='end_turn'){
-    if(turn!=='demon')return out;
-    finishDemonTurn(out);
   }
   return out;
 }
 
 function applyDemonDeploy(c,pos,out,tag){
   demonPtLeft-=c.cost;
-  demonActionsLeft--;
-  const rest='（残'+demonPtLeft+'pt・配置'+demonActionsLeft+'回）';
+  demonSlots--;
+  const rest='（残'+demonPtLeft+'pt・配置枠'+demonSlots+'）';
   if(c.stype){
     const hp=c.hp+fl;
     enemies.push({x:pos.x,y:pos.y,stype:c.stype,name:c.name,hp,maxHp:hp,atk:c.atk+Math.ceil(fl/2),def:c.def,exp:c.exp,gold:c.gold});
@@ -1468,7 +1439,8 @@ function applyDemonDeploy(c,pos,out,tag){
 // 発動できなかった場合は false を返し、CDも消費しない
 function applyDemonSkill(sk,out,tag){
   if(sk.type==='quake'){
-    enemies.forEach(e=>{e.atk+=2;e._atkBuff=(e._atkBuff||0)+2;}); // 2Tに短縮
+    // 2T後に endHeroTurn で元に戻す
+    enemies.forEach(e=>{e.atk+=2;e._atkBuff=(e._atkBuff||0)+2;e._atkBuffT=2;});
     out.push(['🌋 '+tag+'地震！全モンスターATK+2（2T）','p']);
   }else if(sk.type==='curse'){
     hero.atk_debuff=(hero.atk_debuff||0)+1;hero._weakTimer=(hero._weakTimer||0)+3; // -1に緩和
@@ -1512,21 +1484,16 @@ function applyDemonSkill(sk,out,tag){
   return true;
 }
 
-function finishDemonTurn(out){
-  turn='hero';selectedCard=null;
-  out.push(['⚔ 勇者のターン','b']);
-  if(vsAI&&myRole==='demon')setTimeout(()=>heroAI(),700);
-}
-
 // ================================================================
 // 魔王AI（vsAIモード）
 // ================================================================
 function demonAI(){
-  if(done||turn!=='demon')return;
+  // 勇者が1回行動するたびに呼ばれる。配置枠とPTの範囲で置き、時々スキルを使う。
   // AI対戦はローカルが自分自身のマスターなので、意図を介さず直接適用する
+  if(done)return;
   const affordable=[...MON_CARDS,...SPECIAL_MON_CARDS,...TRAP_CARDS]
     .filter(c=>c.cost<=demonPtLeft&&cardAllowedOnFloor(c,fl));
-  if(affordable.length>0&&demonActionsLeft>0){
+  if(affordable.length>0&&demonSlots>0){
     const monCards=affordable.filter(c=>MON_CARDS.includes(c));
     const pick=(monCards.length>0&&rng(0,2)>0)?monCards[rng(0,monCards.length-1)]:affordable[rng(0,affordable.length-1)];
     const tiles=getPlaceableTiles();
@@ -1539,16 +1506,9 @@ function demonAI(){
       const out=[];
       applyDemonDeploy(pick,range[rng(0,range.length-1)],out,'[AI] ');
       out.forEach(([t,c])=>log(t,c));render();
-      if(demonPtLeft>0&&demonActionsLeft>0){setTimeout(()=>demonAI(),500);return;}
     }
   }
-  // スキル使用を試みてからターン終了
   demonSkillAI();
-  setTimeout(()=>{
-    if(done||turn!=='demon')return;
-    const out=[];finishDemonTurn(out);
-    out.forEach(([t,c])=>log(t,c));render();
-  },500);
 }
 
 function demonSkillAI(){
@@ -1566,7 +1526,7 @@ function demonSkillAI(){
 // 勇者AI（vsAIモード・魔王プレイ時）
 // ================================================================
 function heroAI(){
-  if(done||turn!=='hero')return;
+  if(done)return;
   if(hero.skip>0){hero.skip--;log('足止め：AI勇者待機','o');endHeroTurn();return;}
   // HP危機 → バリア
   const barrierSk=hero.skills.find(sk=>sk.id==='barrier'&&sk.cd===0);
@@ -1615,7 +1575,7 @@ function heroMoveAI(dx,dy){
     if(fl===MAX_FLOOR&&enemies.some(e=>e.isBoss)){endHeroTurn();return;}
     if(hero.sealedStairs>0){log('🔒 封鎖中（AI待機）','r');endHeroTurn();return;}
     log('▼ 階段！B'+(fl+1)+'Fへ','g');
-    fl++;demonPtLeft=demonPtStartForFloor(fl);demonActionsLeft=DEMON_ACTIONS_PER_TURN;loadFloor();endHeroTurn();return;
+    fl++;demonPtLeft=demonPtStartForFloor(fl);demonSlots=DEMON_SLOT_START;loadFloor();endHeroTurn();return;
   }
   endHeroTurn();
 }
@@ -1664,7 +1624,7 @@ document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='
 document.addEventListener('keydown',e=>{
   if(!hero||done)return;
   if(document.activeElement===document.getElementById('chatInput'))return;
-  if(turn==='hero'&&myRole==='hero'){
+  if(myRole==='hero'){
     const mv={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
     if(mv[e.key]){e.preventDefault();heroMove(...mv[e.key]);}
     else if('qQ'.includes(e.key)){e.preventDefault();const s=hero.skills[0];if(s?.cd===0)useHeroSkill(s);}
@@ -1672,7 +1632,8 @@ document.addEventListener('keydown',e=>{
     else if('rR'.includes(e.key)){e.preventDefault();const s=hero.skills[2];if(s?.cd===0)useHeroSkill(s);}
     else if('fF'.includes(e.key)){e.preventDefault();const s=hero.skills[3];if(s?.cd===0)useHeroSkill(s);}
     else if(e.key===' '){e.preventDefault();log('勇者が待機','');endHeroTurn();}
-  }else if(turn==='demon'&&myRole==='demon'){
+  }else if(myRole==='demon'){
+    // 魔王ターンは無いので、勇者の行動中でもいつでも操作できる
     // 数字キー：現在のタブに応じてカード選択
     if(e.key>='1'&&e.key<='9'){
       e.preventDefault();
@@ -1685,9 +1646,7 @@ document.addEventListener('keydown',e=>{
       const c=cards[parseInt(e.key)-1];
       if(c&&demonPtLeft>=c.cost){selectedCard=c.id;renderDemonPanel();}
     }
-    else if(e.key==='Enter'){e.preventDefault();if(demonActionsLeft<=0||demonPtLeft<minCardCost(fl)||!selectedCard)endDemonTurn();else deploySelected();}
-    // スペース：カード選択の有無に関わらず待機してターンを渡す（勇者側と同じ操作感）
-    else if(e.key===' '){e.preventDefault();log('👿 魔王が待機','p');endDemonTurn();}
+    else if(e.key==='Enter'){e.preventDefault();deploySelected();}
     else if(e.key==='Escape'){e.preventDefault();selectedCard=null;renderDemonPanel();}
     // タブ切り替え
     else if('mM'.includes(e.key)){e.preventDefault();switchTab(currentTab==='mob'?'special':currentTab==='special'?'trap':'mob');}
@@ -1701,17 +1660,6 @@ document.addEventListener('keydown',e=>{
     else if('dD'.includes(e.key)){e.preventDefault();const s=demonSkills?.[6];if(s?.cd===0)useDemonSkill(s);}
     else if('fF'.includes(e.key)){e.preventDefault();const s=demonSkills?.[7];if(s?.cd===0)useDemonSkill(s);}
   }
-  // 自動スキップされた魔王は勇者ターン中でもスキルキー受付
-  if(myRole==='demon'&&turn==='hero'&&!demonCanDeploy()&&demonSkills){
-    if('zZ'.includes(e.key)){e.preventDefault();const s=demonSkills[0];if(s?.cd===0)useDemonSkill(s);}
-    else if('xX'.includes(e.key)){e.preventDefault();const s=demonSkills[1];if(s?.cd===0)useDemonSkill(s);}
-    else if('cC'.includes(e.key)){e.preventDefault();const s=demonSkills[2];if(s?.cd===0)useDemonSkill(s);}
-    else if('vV'.includes(e.key)){e.preventDefault();const s=demonSkills[3];if(s?.cd===0)useDemonSkill(s);}
-    else if('aA'.includes(e.key)){e.preventDefault();const s=demonSkills[4];if(s?.cd===0)useDemonSkill(s);}
-    else if('sS'.includes(e.key)){e.preventDefault();const s=demonSkills[5];if(s?.cd===0)useDemonSkill(s);}
-    else if('dD'.includes(e.key)){e.preventDefault();const s=demonSkills[6];if(s?.cd===0)useDemonSkill(s);}
-    else if('fF'.includes(e.key)){e.preventDefault();const s=demonSkills[7];if(s?.cd===0)useDemonSkill(s);}
-  }
 });
 
 document.getElementById('bu').onclick=()=>heroMove(0,-1);
@@ -1719,11 +1667,9 @@ document.getElementById('bd').onclick=()=>heroMove(0,1);
 document.getElementById('bl').onclick=()=>heroMove(-1,0);
 document.getElementById('br').onclick=()=>heroMove(1,0);
 document.getElementById('skip-btn').onclick=()=>{
-  if(turn==='hero'&&myRole==='hero'&&!done){log('勇者が待機','');endHeroTurn();}
-  else if(turn==='demon'&&myRole==='demon'&&!done)endDemonTurn();
+  if(myRole==='hero'&&!done){log('勇者が待機','');endHeroTurn();}
 };
-document.getElementById('deployBtn').onclick=()=>{if(demonActionsLeft<=0||demonPtLeft<minCardCost(fl)||!selectedCard)endDemonTurn();else deploySelected();};
-document.getElementById('waitBtn').onclick=()=>{if(!done&&turn==='demon'&&myRole==='demon'){log('👿 魔王が待機','p');endDemonTurn();}};
+document.getElementById('deployBtn').onclick=()=>deploySelected();
 document.getElementById('rb').onclick=()=>location.reload();
 </script>
 </body>

@@ -86,15 +86,16 @@ function renderPublicRooms(rooms){
   const list=document.getElementById('publicRoomList');
   const count=document.getElementById('roomCount');
   if(!list)return;
-  count.textContent=rooms.length+'件';
-  if(rooms.length===0){
+  // 自分が作ったルームは一覧に出さないので、件数からも除く
+  // （除かないと「1件」と出ているのに一覧が空、という食い違いが起きる）
+  const shown=rooms.filter(r=>r.roomId!==myRoomId);
+  count.textContent=shown.length+'件';
+  if(shown.length===0){
     list.innerHTML='<div class="noRooms">現在待機中のルームはありません</div>';
     return;
   }
   list.innerHTML='';
-  rooms.forEach(r=>{
-    // 自分が作ったルームは表示しない
-    if(r.roomId===myRoomId)return;
+  shown.forEach(r=>{
     const waitRole=r.waitingRole; // 待っている側のロール
     // 自分と逆のロールが待っているルームのみ参加可能
     const canJoin=selectedRole&&selectedRole!==waitRole;

@@ -1,0 +1,23 @@
+let gmap,hero,enemies,items,traps,fl,done,staX,staY,demonPtLeft,demonSlots,selectedCard,activeTab,turnCount;
+let demonSkills,deadEnemies; // 魔王スキル状態、倒された敵リスト
+
+// ================================================================
+// 状態同期
+// ================================================================
+function getState(){return{gmap,hero,enemies,items,traps,fl,done,staX,staY,demonPtLeft,demonSlots,turnCount,demonSkills,deadEnemies};}
+function applyStateSync(state){
+  gmap=state.gmap;hero=state.hero;enemies=state.enemies;items=state.items;
+  traps=state.traps;fl=state.fl;done=state.done;staX=state.staX;staY=state.staY;
+  demonPtLeft=state.demonPtLeft;demonSlots=state.demonSlots??0;turnCount=state.turnCount||0;
+  demonSkills=state.demonSkills||DEMON_SKILLS.map(s=>({...s}));
+  deadEnemies=state.deadEnemies||[];
+  // 勇者が動くたびに同期が届くので、魔王のカード選択は維持する。
+  // ただしフロアが変わった・PTが足りなくなった等で使えなくなったら外す
+  const sc=selectedCard&&findDemonCard(selectedCard);
+  if(!sc||!cardAllowedOnFloor(sc,fl)||demonPtLeft<sc.cost)selectedCard=null;
+  if(!hero.rev||hero.rev.length!==ROWS)hero.rev=Array.from({length:ROWS},()=>Array(COLS).fill(false));
+  else hero.rev=hero.rev.map(row=>Array.from(row));
+  render();
+  if(done&&state.endTitle){showOverlay(state.endTitle,state.endMsg,state.endColor);return;}
+}
+

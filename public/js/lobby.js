@@ -32,18 +32,12 @@ function selectRole(role){
   // ボタンの色をロールに合わせる
   const createBtn=document.getElementById('createBtn');
   const joinBtn=document.getElementById('joinBtn');
-  const createBox=document.getElementById('createBox');
-  const joinBox=document.getElementById('joinBox');
   if(isHero){
-    createBox.style.borderColor='#1a4a7a';
-    joinBox.style.borderColor='#1a4a7a';
     createBtn.className='lbtn blue';
     joinBtn.className='lbtn blue';
     document.getElementById('createTitle').textContent='⚔ 新しいルームを作る';
     document.getElementById('joinTitle').textContent='⚔ ルームに参加する';
   }else{
-    createBox.style.borderColor='#6a1a7a';
-    joinBox.style.borderColor='#6a1a7a';
     createBtn.className='lbtn purple';
     joinBtn.className='lbtn purple';
     document.getElementById('createTitle').textContent='👿 新しいルームを作る';

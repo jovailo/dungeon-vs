@@ -114,7 +114,7 @@ function showOverlay(title,msg,color){
     <tr><td>ターン数</td><td>${turnCount}</td></tr>
     <tr><td>勇者LV</td><td>${hero?hero.lv:'-'}</td></tr>
     <tr><td>獲得GOLD</td><td>${hero?hero.gold:'-'}</td></tr>
-    <tr><td>撃破数</td><td>${deadEnemies?deadEnemies.length:'-'}</td></tr>`;
+    <tr><td>撃破数</td><td>${killCount??'-'}</td></tr>`;
   document.getElementById('ov').classList.add('s');
 }
 

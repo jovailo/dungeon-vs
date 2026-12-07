@@ -2,7 +2,7 @@ function initGame(){
   fl=1;done=false;turnCount=0;
   demonPtLeft=demonPtStartForFloor(1);demonSlots=DEMON_SLOT_START;selectedCard=null;activeTab='mob';
   demonSkills=DEMON_SKILLS.map(s=>({...s}));
-  deadEnemies=[];
+  deadEnemies=[];killCount=0;
   hero={hp:25,maxHp:25,atk:5,def:2,lv:1,exp:0,gold:0,barrier:0,
         atk_debuff:0,skip:0,hunger:100,maxHunger:100,
         darkness:0,sealedStairs:0,sense:0,
@@ -103,7 +103,7 @@ function heroAttack(ei){
     hero.exp+=e.exp;hero.gold+=e.gold;
     const wasBoss=e.isBoss;
     const wasZombie=e.stype==='zombie';
-    deadEnemies.push({...e});
+    deadEnemies.push({...e});killCount++;
     enemies.splice(ei,1);lvUp();
     // ゾンビ：倒すと2体復活（HPは半分）
     if(wasZombie){
@@ -188,7 +188,7 @@ function useHeroSkill(sk){
       const ei=enemies.findIndex(e=>e.x===hero.x+dx&&e.y===hero.y+dy);
       if(ei<0)return;
       const dmg=Math.max(1,hero.atk-enemies[ei].def+rng(0,2));enemies[ei].hp-=dmg;hits++;
-      if(enemies[ei].hp<=0){hero.exp+=enemies[ei].exp;hero.gold+=enemies[ei].gold;deadEnemies.push({...enemies[ei]});enemies.splice(ei,1);lvUp();}
+      if(enemies[ei].hp<=0){hero.exp+=enemies[ei].exp;hero.gold+=enemies[ei].gold;deadEnemies.push({...enemies[ei]});killCount++;enemies.splice(ei,1);lvUp();}
     });
     log('⚔ 斬撃！'+(hits?hits+'体ヒット':'空振り'),'y');
   }else if(sk.type==='barrier'){hero.barrier=2;log('🔮 バリア！2T無敵','p');}

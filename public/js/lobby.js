@@ -1,5 +1,6 @@
 // ===== ロビー制御 =====
 let selectedRole=null;
+let lastPublicRooms=[]; // 直近に受け取った公開ルーム一覧（ロール選択後の再描画用）
 let currentLobbyTab='public';
 
 function switchLobbyTab(tab){
@@ -45,6 +46,10 @@ function selectRole(role){
   }
   // スロット表示
   updateSlots(role,false);
+  // 参加できるかはロールで決まるので、一覧を描き直す。
+  // 一覧はサーバーからの public_rooms でしか描かれないため、これが無いと
+  // ロール選択前から在ったルームが「－」のまま参加できない
+  renderPublicRooms(lastPublicRooms);
   // 未接続・切断済みの場合は再接続
   if(!socket||socket.readyState===3){
     connectWS();
@@ -83,6 +88,7 @@ document.getElementById('selectHero').onclick=()=>selectRole('hero');
 document.getElementById('selectDemon').onclick=()=>selectRole('demon');
 
 function renderPublicRooms(rooms){
+  lastPublicRooms=rooms;
   const list=document.getElementById('publicRoomList');
   const count=document.getElementById('roomCount');
   if(!list)return;

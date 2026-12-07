@@ -1,0 +1,18 @@
+# 依存パッケージ（package-lock.json から npm install / npm ci で復元する）
+node_modules/
+
+# ログ
+npm-debug.log*
+yarn-error.log*
+logs/
+*.log
+
+# 環境変数
+.env
+.env.local
+
+# OS・エディタが作るファイル
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -129,7 +129,12 @@ wss.on('connection', (ws) => {
     else if (msg.type === 'chat') {
       const room = rooms[ws.roomId];
       if (!room) return;
-      broadcast(room, { type: 'chat', role: ws.role, text: msg.text });
+      // 送信者の画面には送信時点で既に表示されているので、相手にだけ送る
+      // （broadcast だと送信者にも返り、自分の発言が2回出てしまう）
+      const other = ws.role === 'hero' ? room.demon : room.hero;
+      if (other && other.readyState === 1) {
+        other.send(JSON.stringify({ type: 'chat', role: ws.role, text: msg.text }));
+      }
     }
   });
 

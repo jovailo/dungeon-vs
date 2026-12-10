@@ -31,12 +31,12 @@ function updateUI(){
   for(let i=0;i<total;i++){const d=document.createElement('div');d.className='pip'+(i<(total-demonPtLeft)?' used':'');ptRow.appendChild(d);}
   // 勇者スキル
   const sk1=document.getElementById('sk1row');sk1.innerHTML='';
-  hero.skills.forEach(sk=>{
+  hero.skills.forEach((sk,i)=>{
     const d=document.createElement('div');
     d.className='sk p1sk'+(sk.cd===0?' ready':' cooldown');
     d.title=sk.desc+(sk.cd>0?' CD:'+sk.cd:'');
     d.innerHTML=sk.icon+' '+sk.name+(sk.cd>0?'<span class="cdnum">'+sk.cd+'</span>':'');
-    d.onclick=()=>{if(myRole==='hero'&&sk.cd===0)useHeroSkill(sk);};
+    d.onclick=()=>heroSkillAt(i);
     sk1.appendChild(d);
   });
   // 魔王スキル
@@ -46,7 +46,7 @@ function updateUI(){
     d.className='sk dsk'+(sk.cd===0?' ready':' cooldown');
     d.title=sk.desc+(sk.cd>0?' CD:'+sk.cd:'');
     d.innerHTML=sk.icon+' '+sk.name+(sk.cd>0?'<span class="cdnum">'+sk.cd+'</span>':'');
-    d.onclick=()=>{if(myRole==='demon'&&sk.cd===0)useDemonSkill(sk);};
+    d.onclick=()=>demonSkillAt(i);
     dsr.appendChild(d);
   });
   // 魔王ターンは無い。勇者は自分のペースで進み、魔王はいつでも配置・スキルを使える
@@ -73,19 +73,18 @@ function switchTab(tab){
 function renderDemonPanel(){
   document.getElementById('ptLabel2').textContent='残'+demonPtLeft+'pt ／ 配置枠'+demonSlots+'/'+DEMON_SLOT_CAP;
   const grid=document.getElementById('cardGrid');grid.innerHTML='';
-  const cards=currentTab==='mob'?MON_CARDS:currentTab==='special'?SPECIAL_MON_CARDS:TRAP_CARDS;
-  // フロアで使用可能なカードに絞る（通常モンスターはテーブルで制限）
-  const allowed=FLOOR_ENEMY_TABLE[Math.min(fl,5)];
+  // フロアで使用可能なカードに絞る（通常モンスターはテーブルで制限）。
+  // 数字キーと同じ並びを使うため actions.js の関数から取る
+  const cards=demonCardsForCurrentTab();
   const noSlot=demonSlots<=0;
   cards.forEach((c,i)=>{
-    if(currentTab==='mob'&&!allowed.includes(c.stype))return;
     // 配置枠が無くても選んでおける（枠が回復したらすぐ出せるように）
     const ok=demonPtLeft>=c.cost;
     const d=document.createElement('div');
     d.className='card'+(selectedCard===c.id?' sel':'')+(ok?'':' nopt');
     let pips='';for(let j=0;j<c.cost;j++)pips+='<div class="cpip"></div>';
     d.innerHTML=`<div class="cico">${c.ico}</div><div class="cinfo"><div class="cname">${c.name}</div><div class="cdesc">${c.desc}</div></div><div class="ccost">${pips}</div>`;
-    if(ok)d.onclick=()=>{selectedCard=c.id;renderDemonPanel();};
+    if(ok)d.onclick=()=>demonSelectCardAt(i);
     grid.appendChild(d);
   });
   const btn=document.getElementById('deployBtn');

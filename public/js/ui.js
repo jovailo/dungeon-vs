@@ -1,6 +1,39 @@
 // ================================================================
 // UI更新
 // ================================================================
+// スキルボタン・PTのpip・カード一覧を毎回 innerHTML='' で作り直すと、
+// 指が触れている間にボタンが差し替わってタップが消える（スマホ）。
+// 魔王側は勇者が1歩動くたびに再描画されるので特に起きやすい。
+// そのため「中身が変わったときだけ作り直し、あとは class と数字だけ書き換える」。
+let builtPtTotal=-1;  // 今 ptRow に作ってある pip の個数
+let builtCardKey='';  // カード一覧を作ったときの「タブ/フロア」
+
+// スキルボタンを1度だけ作り、以後は class と残りCDだけ書き換える。
+// ボタンの要素そのものは残るので、押している最中に差し替わらない。
+function syncSkillRow(rowId,skills,variant,onClickAt){
+  const row=document.getElementById(rowId);
+  if(row.children.length!==skills.length){
+    row.innerHTML='';
+    for(let i=0;i<skills.length;i++){
+      const d=document.createElement('div');
+      d.onclick=()=>onClickAt(i);
+      row.appendChild(d);
+    }
+  }
+  skills.forEach((sk,i)=>{
+    const d=row.children[i];
+    const cls='sk '+variant+(sk.cd===0?' ready':' cooldown');
+    if(d.className!==cls)d.className=cls;
+    const title=sk.desc+(sk.cd>0?' CD:'+sk.cd:'');
+    if(d.title!==title)d.title=title;
+    // 中身を書き換えるのはCD（または並び）が変わったときだけ
+    if(d._cd!==sk.cd||d._id!==sk.id){
+      d._cd=sk.cd;d._id=sk.id;
+      d.innerHTML=sk.icon+' '+sk.name+(sk.cd>0?'<span class="cdnum">'+sk.cd+'</span>':'');
+    }
+  });
+}
+
 function updateUI(){
   if(!hero)return;
   document.getElementById('hv1').textContent=hero.hp+'/'+hero.maxHp;
@@ -27,28 +60,20 @@ function updateUI(){
   if(hero.skip>0)effects.push('足止め');
   if(effects.length)document.getElementById('fl').textContent='B'+fl+'F '+effects.join(' ');
   else document.getElementById('fl').textContent='B'+fl+'F'+(fl===MAX_FLOOR?' ⚠BOSS':'');
-  const ptRow=document.getElementById('ptRow');ptRow.innerHTML='';
-  for(let i=0;i<total;i++){const d=document.createElement('div');d.className='pip'+(i<(total-demonPtLeft)?' used':'');ptRow.appendChild(d);}
-  // 勇者スキル
-  const sk1=document.getElementById('sk1row');sk1.innerHTML='';
-  hero.skills.forEach((sk,i)=>{
-    const d=document.createElement('div');
-    d.className='sk p1sk'+(sk.cd===0?' ready':' cooldown');
-    d.title=sk.desc+(sk.cd>0?' CD:'+sk.cd:'');
-    d.innerHTML=sk.icon+' '+sk.name+(sk.cd>0?'<span class="cdnum">'+sk.cd+'</span>':'');
-    d.onclick=()=>heroSkillAt(i);
-    sk1.appendChild(d);
-  });
-  // 魔王スキル
-  const dsr=document.getElementById('demonSkillRow');dsr.innerHTML='';
-  if(demonSkills)demonSkills.forEach((sk,i)=>{
-    const d=document.createElement('div');
-    d.className='sk dsk'+(sk.cd===0?' ready':' cooldown');
-    d.title=sk.desc+(sk.cd>0?' CD:'+sk.cd:'');
-    d.innerHTML=sk.icon+' '+sk.name+(sk.cd>0?'<span class="cdnum">'+sk.cd+'</span>':'');
-    d.onclick=()=>demonSkillAt(i);
-    dsr.appendChild(d);
-  });
+  // PTのpip：個数（＝フロアの上限）が変わったときだけ作り直す
+  const ptRow=document.getElementById('ptRow');
+  if(builtPtTotal!==total||ptRow.children.length!==total){
+    builtPtTotal=total;ptRow.innerHTML='';
+    for(let i=0;i<total;i++){const d=document.createElement('div');d.className='pip';ptRow.appendChild(d);}
+  }
+  const usedPips=total-demonPtLeft;
+  for(let i=0;i<total;i++){
+    const cls='pip'+(i<usedPips?' used':'');
+    if(ptRow.children[i].className!==cls)ptRow.children[i].className=cls;
+  }
+  // 勇者スキル・魔王スキル（ボタンは作り直さない）
+  syncSkillRow('sk1row',hero.skills,'p1sk',heroSkillAt);
+  syncSkillRow('demonSkillRow',demonSkills||[],'dsk',demonSkillAt);
   // 魔王ターンは無い。勇者は自分のペースで進み、魔王はいつでも配置・スキルを使える
   const tb=document.getElementById('turnbar');
   if(myRole==='demon'){
@@ -72,20 +97,32 @@ function switchTab(tab){
 
 function renderDemonPanel(){
   document.getElementById('ptLabel2').textContent='残'+demonPtLeft+'pt ／ 配置枠'+demonSlots+'/'+DEMON_SLOT_CAP;
-  const grid=document.getElementById('cardGrid');grid.innerHTML='';
+  const grid=document.getElementById('cardGrid');
   // フロアで使用可能なカードに絞る（通常モンスターはテーブルで制限）。
   // 数字キーと同じ並びを使うため actions.js の関数から取る
   const cards=demonCardsForCurrentTab();
   const noSlot=demonSlots<=0;
+  // 一覧の中身が変わるのはタブかフロアが変わったときだけ。
+  // それ以外（PTの増減・選択の変更）は class だけ書き換える。
+  const cardKey=currentTab+'/'+fl;
+  if(builtCardKey!==cardKey||grid.children.length!==cards.length){
+    builtCardKey=cardKey;grid.innerHTML='';
+    cards.forEach((c,i)=>{
+      const d=document.createElement('div');
+      let pips='';for(let j=0;j<c.cost;j++)pips+='<div class="cpip"></div>';
+      d.innerHTML=`<div class="cico">${c.ico}</div><div class="cinfo"><div class="cname">${c.name}</div><div class="cdesc">${c.desc}</div></div><div class="ccost">${pips}</div>`;
+      // PTが足りないときは .nopt の pointer-events:none で押せない。
+      // demonSelectCardAt 側でもコストを見ているので、常に付けておいてよい
+      d.onclick=()=>demonSelectCardAt(i);
+      grid.appendChild(d);
+    });
+  }
   cards.forEach((c,i)=>{
     // 配置枠が無くても選んでおける（枠が回復したらすぐ出せるように）
     const ok=demonPtLeft>=c.cost;
-    const d=document.createElement('div');
-    d.className='card'+(selectedCard===c.id?' sel':'')+(ok?'':' nopt');
-    let pips='';for(let j=0;j<c.cost;j++)pips+='<div class="cpip"></div>';
-    d.innerHTML=`<div class="cico">${c.ico}</div><div class="cinfo"><div class="cname">${c.name}</div><div class="cdesc">${c.desc}</div></div><div class="ccost">${pips}</div>`;
-    if(ok)d.onclick=()=>demonSelectCardAt(i);
-    grid.appendChild(d);
+    const cls='card'+(selectedCard===c.id?' sel':'')+(ok?'':' nopt');
+    const d=grid.children[i];
+    if(d.className!==cls)d.className=cls;
   });
   const btn=document.getElementById('deployBtn');
   const info=document.getElementById('deployInfo');

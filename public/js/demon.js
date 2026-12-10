@@ -20,6 +20,7 @@ function getPlaceableTiles(){
 function sendDemonIntent(intent){
   if(vsAI){ // AI対戦では自分自身がマスター
     applyDemonIntent(intent).forEach(([t,c])=>log(t,c));
+    updateExplored();
     render();
     return;
   }

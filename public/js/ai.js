@@ -19,7 +19,7 @@ function demonAI(){
       const range=tiles.slice(lo,hi);
       const out=[];
       applyDemonDeploy(pick,range[rng(0,range.length-1)],out,'[AI] ');
-      out.forEach(([t,c])=>log(t,c));render();
+      out.forEach(([t,c])=>log(t,c));updateExplored();render();
     }
   }
   demonSkillAI();
@@ -33,6 +33,7 @@ function demonSkillAI(){
   const out=[];
   // 不発（復活対象なし等）の時は何も表示しない
   if(applyDemonSkill(sk,out,'[AI] '))out.forEach(([t,c])=>log(t,c));
+  updateExplored();
   render();
 }
 

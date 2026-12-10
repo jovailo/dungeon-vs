@@ -78,6 +78,7 @@ function onServerMessage(msg){
     // 魔王の意図をマスター（勇者）が検証・適用し、結果を配信する
     if(myRole!=='hero')return;
     const logs=applyDemonIntent(msg.intent);
+    updateExplored();
     render();
     syncState(logs);
   }else if(msg.type==='chat'){

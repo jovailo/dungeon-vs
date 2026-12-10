@@ -19,6 +19,8 @@ function applyStateSync(state){
   if(!sc||!cardAllowedOnFloor(sc,fl)||demonPtLeft<sc.cost)selectedCard=null;
   if(!hero.rev||hero.rev.length!==ROWS)hero.rev=Array.from({length:ROWS},()=>Array(COLS).fill(false));
   else hero.rev=hero.rev.map(row=>Array.from(row));
+  // ここを通るのは魔王側だけ。探索済み（hero.rev）は今受け取った値が正なので、
+  // updateExplored() は呼ばない（呼ぶとマスターの値を上書きしてしまう）
   render();
   if(done&&state.endTitle){showOverlay(state.endTitle,state.endMsg,state.endColor);return;}
 }

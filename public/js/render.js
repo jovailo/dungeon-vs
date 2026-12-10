@@ -110,12 +110,10 @@ function drawSprite(type,x,y){
 // ================================================================
 function render(){
   ctx.fillStyle=PAL.bg;ctx.fillRect(0,0,CW,CH);
-  // 暗闇中は視野を狭める（7→4）
-  const fovRange=hero.darkness>0?4:7;
-  const fov=calcFovRange(hero.x,hero.y,gmap,fovRange);
+  // 「探索済み」の更新は updateExplored() が行う。ここでは読むだけ
+  const fov=heroFov();
   const isDemon=myRole==='demon';
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
-    if(fov[y][x])hero.rev[y][x]=true;
     const vis=fov[y][x]||isDemon;
     const rev=hero.rev[y][x]||isDemon;
     if(!rev){ctx.fillStyle=PAL.fog;ctx.fillRect(x*TS,y*TS,TS,TS);continue;}

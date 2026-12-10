@@ -1,3 +1,20 @@
+// 勇者の視野。暗闇中は狭まる（7→4）
+// render() と updateExplored() の両方が使うので、範囲はここ1か所で決める
+function heroFov(){
+  return calcFovRange(hero.x,hero.y,gmap,hero.darkness>0?4:7);
+}
+
+// 見えているマスを「探索済み」にする。
+// 以前は render() の中で書き換えていたが、描画は状態を変えない方がよい。
+// フェーズ3でアニメーションを入れると描画が遅れて走るため、
+// 描画が状態を書き換えていると「探索済み」がずれてしまう。
+// 呼ぶのはマスター（勇者側。AI対戦では自分自身）だけ。
+// 魔王側は hero.rev を state_sync で受け取るので、自分で更新してはいけない。
+function updateExplored(){
+  const fov=heroFov();
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(fov[y][x])hero.rev[y][x]=true;
+}
+
 function initGame(){
   fl=1;done=false;turnCount=0;
   demonPtLeft=demonPtStartForFloor(1);demonSlots=DEMON_SLOT_START;selectedCard=null;activeTab='mob';
@@ -9,7 +26,7 @@ function initGame(){
         skills:HERO_SKILLS.map(s=>({...s}))};
   document.getElementById('log').innerHTML='';
   loadFloor();
-  render();
+  updateExplored();render();
   log('ゲーム開始！B'+MAX_FLOOR+'Fのボスを倒せ！','b');
   if(!vsAI){setTimeout(()=>syncState(),500);}
   else if(myRole==='demon'){setTimeout(()=>heroAI(),HERO_AI_INTERVAL+200);}
@@ -254,7 +271,7 @@ function endHeroTurn(){
   demonSlots=Math.min(DEMON_SLOT_CAP,demonSlots+DEMON_SLOT_GAIN);
   // 魔王ターンは無い。勇者はそのまま次の行動に移れる
   if(vsAI&&myRole==='demon')toDemon.forEach(([t,c])=>log(t,c));
-  render();syncState(toDemon);
+  updateExplored();render();syncState(toDemon);
   if(vsAI&&myRole==='hero')setTimeout(()=>demonAI(),400);
   if(vsAI&&myRole==='demon')setTimeout(()=>heroAI(),HERO_AI_INTERVAL);
 }

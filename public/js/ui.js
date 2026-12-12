@@ -29,7 +29,8 @@ function syncSkillRow(rowId,skills,variant,onClickAt){
     // 中身を書き換えるのはCD（または並び）が変わったときだけ
     if(d._cd!==sk.cd||d._id!==sk.id){
       d._cd=sk.cd;d._id=sk.id;
-      d.innerHTML=sk.icon+' '+sk.name+(sk.cd>0?'<span class="cdnum">'+sk.cd+'</span>':'');
+      // CD欄は数字が無いときも空のまま置いておく（幅を一定に保つため）
+      d.innerHTML=sk.icon+' '+sk.name+'<span class="cdnum">'+(sk.cd>0?sk.cd:'')+'</span>';
     }
   });
 }

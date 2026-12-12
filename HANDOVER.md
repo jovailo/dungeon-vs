@@ -13,8 +13,8 @@
 
 | 項目 | 内容 |
 |---|---|
-| GitHubリポジトリ | `https://github.com/[ユーザー名]/dungeon-vs` |
-| 公開URL | `https://dungeon-vs-xxxx.onrender.com` |
+| GitHubリポジトリ | `https://github.com/jovailo/dungeon-vs` |
+| 公開URL | `https://dungeon-vs.onrender.com` |
 | ホスティング | Render（無料プラン・15分無操作でスリープ） |
 | Node.js バージョン | v20.10.0 |
 
@@ -24,10 +24,28 @@
 
 ```
 dungeon-vs/
-  ├── server.js        # WebSocketサーバー（Express + ws）
-  ├── package.json     # 依存関係（express, ws）
+  ├── server.js          # WebSocketサーバー（Express + ws）
+  ├── package.json       # 依存関係（express, ws）
+  ├── .gitignore         # node_modules などを除外
+  ├── backup/            # 旧HTML（公開されない。public/ の外に置いてある）
   └── public/
-       └── index.html  # ゲーム本体（フロントエンド全て1ファイル）
+       ├── index.html    # HTMLの骨組みのみ（200行）
+       ├── css/
+       │    └── style.css
+       └── js/           # ← 読み込み順に意味がある（下記）
+            ├── config.js   # 定数・カード/スキル定義
+            ├── state.js    # 状態変数・同期の適用
+            ├── map.js      # マップ生成・視野・BFS
+            ├── render.js   # Canvas描画
+            ├── ui.js       # サイドパネル・ログ・リザルト
+            ├── game.js     # 勇者の行動・ターン進行・敵AI
+            ├── demon.js    # 魔王の意図の送信と適用
+            ├── ai.js       # AI魔王・AI勇者
+            ├── net.js      # WebSocket
+            ├── lobby.js    # ロビー・マッチング
+            ├── actions.js  # 操作をまとめたアクション関数
+            ├── input.js    # キー・ボタンの受付
+            └── main.js     # 起動
 ```
 
 ### server.js の役割
@@ -36,12 +54,27 @@ dungeon-vs/
 - 公開ルーム一覧を全クライアントにブロードキャスト
 - ポート: `process.env.PORT || 3000`（Render対応済み）
 
-### index.html の構成（1469行）
-- CSS（ロビー・ゲームUI・アニメーション）
-- ロビー画面（ロール選択 → 公開/プライベートマッチング）
-- ゲーム画面（Canvas描画 + サイドパネル）
-- WebSocket通信処理
-- ゲームロジック全体
+### JSの分割について（ESモジュールではない）
+
+`<script src>` で普通に読み込んでいる。**ESモジュールにはしていない**ので：
+
+- トップレベルの `let` / `const` / `function` は全ファイルで共有される（同じグローバルスコープ）
+- HTMLの `onclick="..."` がそのまま動く
+- `import` / `export` は書かない
+
+そのため **`index.html` のscriptタグの順番が重要**。トップレベルで即実行されるコード（`main.js` の起動処理など）は、必要な関数が先に読み込まれている必要がある。関数定義どうしの順番は問わない（呼ばれるのは実行時のため）。
+
+同じ理由で、**全ファイルで変数名が衝突しない**ように注意する。
+
+### 描画と状態の分離
+
+`render()` は描画だけを行い、状態を書き換えない。「探索済み」(`hero.rev`) の更新は `updateExplored()` が担当し、**マスター側（勇者。AI対戦では自分自身）だけ**が `render()` の直前に呼ぶ。魔王側は `hero.rev` を同期で受け取るので呼んではいけない。
+
+`updateUI()` / `renderDemonPanel()` は、スキルボタン・PTのpip・カード一覧を毎回作り直さない。中身が変わったときだけ作り直し、それ以外は class と数字だけ書き換える（指が触れている間にボタンが差し替わるとタップが消えるため）。
+
+### 操作のまとめ方
+
+キーボードとボタンは、どちらも `actions.js` のアクション関数を呼ぶ。`done` / `myRole` / CD の判定は呼び出し元ではなく**関数の中**で行う（同じ操作が2か所に書かれていると片方だけ直し忘れるため）。タッチ操作を足すときも同じ関数を呼べばよい。
 
 ---
 
@@ -315,7 +348,8 @@ endHeroTurn()
 ### 技術的な課題
 - Renderの無料プランは**15分無操作でスリープ**→有料プランまたは別サービスへの移行検討
 - 状態をまるごと送る方式のため、通信量が多い。差分送信への最適化余地あり
-- `index.html` が1ファイル1469行と大きい。将来的にはコンポーネント分割を検討
+- タッチ操作が未対応（スマホで遊べない）。`actions.js` のアクション関数を呼ぶ形で足す
+- スキルボタンはCDの数字が入ると幅が変わり、位置がずれる。タッチ対応の前にCD表示部分の幅を固定しておきたい
 
 ---
 
@@ -323,8 +357,8 @@ endHeroTurn()
 
 ```bash
 cd dungeon-vs
-npm install
-node server.js
+npm ci          # package-lock.json 通りに入れる（npm install でもよい）
+npm start       # = node server.js
 # → http://localhost:3000 でアクセス
 ```
 

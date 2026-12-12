@@ -2,13 +2,46 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 const http = require('http');
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 
-// public フォルダの中身をそのまま配信する
-app.use(express.static(path.join(__dirname, 'public')));
+// ===== 静的ファイルのキャッシュ対策 =====
+// フロントを13個のJSに分けたので、デプロイ直後に「一部だけ古いファイル」が
+// 使われると、関数が見つからずエラーになる。
+// （1ファイルだった頃は、新旧どちらかにしかならなかった）
+//
+// index.html の js/css の参照に ?v=<中身のハッシュ> を付けて、
+// 中身が変わったときだけ、全部まとめて取り直させる。
+//
+// バージョンはファイルの中身から作る。起動時刻を使うと、
+// Renderの無料プラン（15分スリープ→起動し直し）で毎回変わってしまい、
+// 中身が同じなのにキャッシュが捨てられてしまうため。
+function assetVersion() {
+  const hash = crypto.createHash('sha1');
+  for (const dir of ['js', 'css']) {
+    const d = path.join(__dirname, 'public', dir);
+    for (const name of fs.readdirSync(d).sort()) {
+      hash.update(name);
+      hash.update(fs.readFileSync(path.join(d, name)));
+    }
+  }
+  return hash.digest('hex').slice(0, 8);
+}
+const ASSET_VER = assetVersion();
+
+// index.html は起動時に1度だけ組み立てる（リクエストごとに読み直さない）
+const INDEX_HTML = fs
+  .readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8')
+  .replace(/(src|href)="((?:js|css)\/[^"?]+)"/g, (_m, attr, p) => `${attr}="${p}?v=${ASSET_VER}"`);
+
+app.get(['/', '/index.html'], (req, res) => res.type('html').send(INDEX_HTML));
+
+// public フォルダの中身をそのまま配信する（index.html は上で配信するので除く）
+app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // ===== ルーム管理 =====
 // rooms = { "ABC123": { hero: ws, demon: ws, state: {...} } }

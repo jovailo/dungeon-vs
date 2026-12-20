@@ -144,4 +144,20 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
 
   /* 縦積みでは幅いっぱいに使う（min-width:155px が残ると狭い画面ではみ出す） */
   #side{min-width:0}
+
+  /* 十字キーを盤面の直下へ出す。
+     DOM上は #side の最後（ログ・チャット・ヒントの下）にあるため、
+     スマホだと 846px あたり＝画面(812px)の外に出てしまい、
+     スクロールしないと操作できなかった。
+     #side は縦のflexなので order だけで前に出せる。HTMLを動かさないのは、
+     PC側の並びに影響させないため。 */
+  #fl{order:-3}
+  #turnbar{order:-2}
+  #dpad-area{order:-1}
+
+  /* タッチ用に大きくする。30pxは指には小さすぎる（推奨は44px以上）。
+     56pxにして、間隔も2px→4pxに広げ、隣を押しにくくする */
+  #dpad{grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,56px);gap:4px}
+  .db{width:56px;height:56px;font-size:20px;border-radius:8px}
+  #skip-btn{height:56px;padding:0 18px;font-size:14px;border-radius:8px}
 }

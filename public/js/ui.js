@@ -77,6 +77,10 @@ function updateUI(){
   syncSkillRow('demonSkillRow',demonSkills||[],'dsk',demonSkillAt);
   // 魔王ターンは無い。勇者は自分のペースで進み、魔王はいつでも配置・スキルを使える
   const tb=document.getElementById('turnbar');
+  // どちらを操作しているかをCSSから見えるようにする。
+  // スマホでは「相手側のスキル欄」を小さいままにして縦を節約するのに使う
+  // （相手のスキルは押せないので、指のサイズに広げる必要がない）。
+  document.getElementById('gw').classList.toggle('as-demon',myRole==='demon');
   if(myRole==='demon'){
     tb.className='t2';tb.textContent='👿 配置枠 '+demonSlots+'/'+DEMON_SLOT_CAP+'・残'+demonPtLeft+'pt (T'+turnCount+')';
     document.getElementById('demonPanel').classList.add('show');renderDemonPanel();

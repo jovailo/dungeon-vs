@@ -133,10 +133,18 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
    上のルールには手を入れない。 */
 @media (max-width:700px){
   body{padding:6px}
-  #gw{padding:10px}
+  #gw{padding:8px}
 
   /* 盤面とサイドを縦に積む */
   #main{flex-direction:column;align-items:stretch}
+
+  /* トップバーも縦積みにする。
+     横2列のままだと1列あたり165pxしかなく、44pxに広げたスキルボタンが
+     1行に1個しか並ばず、トップバーが472pxまで伸びて配置パネルを
+     画面外へ押し出してしまう。1列にすれば幅341pxを使えて3〜4個並ぶ。
+     積むと「VS」は意味を成さないので消す。 */
+  #topbar{grid-template-columns:1fr}
+  #vsbox{display:none}
 
   /* 盤面を画面幅に収める。420x300の比率は canvas の width/height 属性から保たれるので、
      height は auto でよい。420pxより大きくはしない（引き伸ばすとドットが粗くなるため） */
@@ -151,13 +159,60 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
      スクロールしないと操作できなかった。
      #side は縦のflexなので order だけで前に出せる。HTMLを動かさないのは、
      PC側の並びに影響させないため。 */
-  #fl{order:-3}
-  #turnbar{order:-2}
+  /* 階層表示(#fl)は上の魔王ステータス行にも「B 1 F」として出ているので、
+     上段には置かずログ側へ下げる。そのぶん操作部が上がる。 */
+  #turnbar{order:-3}
+  #demonPanel{order:-2}
   #dpad-area{order:-1}
+
+  /* 魔王の主操作はカード配置なので、配置パネルを十字キーより前に置く。
+     勇者のときは #demonPanel が display:none なので場所を取らず、
+     十字キーがそのまま盤面の直下に来る。 */
+
+  /* 魔王のとき十字キーを隠す。押しても heroMove が役割で弾くので何も起きず、
+     116px を無駄にしたうえで配置パネルを画面外へ押し出してしまうため。
+     .show が付くのは myRole==='demon' のときだけ（ui.js の updateUI）。 */
+  #demonPanel.show ~ #dpad-area{display:none}
 
   /* タッチ用に大きくする。30pxは指には小さすぎる（推奨は44px以上）。
      56pxにして、間隔も2px→4pxに広げ、隣を押しにくくする */
   #dpad{grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,56px);gap:4px}
   .db{width:56px;height:56px;font-size:20px;border-radius:8px}
   #skip-btn{height:56px;padding:0 18px;font-size:14px;border-radius:8px}
+
+  /* タッチの作法。対象は押せる要素（CSS上 cursor:pointer を持つもの）すべて。
+     - touch-action:manipulation
+         素早く2回押したときのダブルタップ拡大を止める。十字キーを連打すると
+         画面が拡大してしまい、操作できなくなるため。
+         ピンチでの拡大は残るので、見づらいときは指2本で拡大できる。
+     - user-select:none
+         連打や長押しで文字が選択され、青く反転するのを防ぐ。
+     - -webkit-tap-highlight-color
+         押した瞬間に出る灰色の四角を消す。押した感じは :active で出しているため。
+     盤面(canvas)は対象外。ダブルタップで拡大して細部を見られる方がよい。 */
+  .lbtn,.roomRow,.ltab,.sk,.tab,.card,#deployBtn,#chatSend,.db,#skip-btn,#rb{
+    touch-action:manipulation;
+    -webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  /* 押せる要素を指のサイズに広げる。推奨最小は44px。
+     高さは min-height で指定する。中身（文字やアイコン）が増えても
+     潰れず、44pxを下回らないようにするため。 */
+  /* 高さ44pxは指のために必要なので保つ。幅だけ詰めて折り返しの行数を減らす。
+     魔王はスキルが8個あり、1行あたり3個だと3行＝141pxを使ってしまう。 */
+  .sk{min-height:44px;font-size:11px;padding:0 6px;border-radius:6px}
+  .tab{min-height:44px;display:flex;align-items:center;justify-content:center;font-size:12px;border-radius:6px}
+  .card{min-height:48px;padding:8px;border-radius:6px}
+  #deployBtn{min-height:48px;font-size:13px;border-radius:6px}
+  #chatSend{min-height:40px;padding:0 14px}
+  #chatInput{min-height:40px}
+
+  /* 相手側のスキル欄は表示専用。押しても自分の操作にはならないので、
+     44pxに広げる必要がない。PCと同じ小さい表示のままにして縦を節約する。
+     表示そのものは消さないので、相手のCDは今まで通り読める。 */
+  #gw.as-demon #sk1row .sk{min-height:20px;font-size:10px;padding:0 5px}
+  #gw:not(.as-demon) #demonSkillRow .sk{min-height:20px;font-size:10px;padding:0 5px}
+
+  #topbar{margin-bottom:4px}
 }

@@ -125,3 +125,23 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
 #resultTable td:last-child{color:#f5d04a;text-align:right}
 #rb{background:#f5d04a;color:#0d0d0d;border:none;padding:9px 24px;border-radius:6px;font-size:13px;cursor:pointer;font-weight:500;margin-top:4px}
 #rb:hover{background:#fde068}
+
+/* ===== ここから下はスマホ・縦画面向け（フェーズ2） =====
+   2カラム（盤面420 + すき間10 + サイド155）が成立するのは画面幅637px以上。
+   それより狭いと盤面がゲーム枠からはみ出すので、700pxを境に縦積みへ切り替える。
+   PCの見た目は変えない方針なので、スマホ向けの指定はすべてこの中に閉じ込め、
+   上のルールには手を入れない。 */
+@media (max-width:700px){
+  body{padding:6px}
+  #gw{padding:10px}
+
+  /* 盤面とサイドを縦に積む */
+  #main{flex-direction:column;align-items:stretch}
+
+  /* 盤面を画面幅に収める。420x300の比率は canvas の width/height 属性から保たれるので、
+     height は auto でよい。420pxより大きくはしない（引き伸ばすとドットが粗くなるため） */
+  canvas{width:100%;height:auto;max-width:420px;align-self:center}
+
+  /* 縦積みでは幅いっぱいに使う（min-width:155px が残ると狭い画面ではみ出す） */
+  #side{min-width:0}
+}

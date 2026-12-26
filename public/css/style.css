@@ -287,3 +287,66 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
      config.js の TOUCH_ONLY が同じ条件を見て書き分けている。 */
   .kbd-only{display:none}
 }
+
+/* ===== ここから下は「指で操作する端末を横向きにしたとき」 =====
+   縦が極端に短くなる（iPhone SE 横向きで375px、iPhone 8 Plus で414px）。
+   ここまでの指定は縦長を前提にしているので、そのままだと2通りに壊れる：
+
+   - 幅700px未満（667x375など）… 縦積みが効いてしまい、盤面が画面幅いっぱい
+     ＝630x450になって、盤面だけで画面が2周ぶん埋まる
+   - 幅700px以上（812x375など）… 2カラムにはなるが盤面が420x300のままで、
+     下が62px切れる。十字キーもログ・チャットの下に残って画面外
+
+   横向きはもともと2カラムが合う形（盤面が左、操作が右）なので、
+   積むのをやめて2カラムに戻し、盤面は「幅」ではなく「高さ」に合わせる。
+
+   PCで窓を低くしただけの場合に巻き込まれないよう、入力方法も条件に入れる。 */
+@media (orientation:landscape) and (max-height:500px) and (hover:none) and (pointer:coarse){
+  /* 積むのをやめて2カラムへ戻す */
+  #main{flex-direction:row;align-items:flex-start;gap:6px}
+  #side{min-width:155px}
+
+  /* トップバーも横2列に戻す。横向きでは縦が足りないので、
+     2つのステータスを縦に並べるより横に並べたほうが高さが半分で済む。
+     「VS」は飾りなので消して、そのぶんを列幅に回す。 */
+  #topbar{grid-template-columns:1fr 1fr}
+  #vsbox{display:none}
+
+  /* スキルの幅を詰める。高さ44pxは指のために保つ。
+     魔王は8個あり、1行3個だと3行＝138px、4個なら2行＝94pxで済む。
+     横向きではこの44pxの差がそのまま盤面の大きさに効く。 */
+  .sk{padding:0 4px;font-size:10px}
+
+  /* 盤面は「高さ」に合わせる。縦積みのときは幅に合わせていたが、
+     横向きで足りないのは縦なので基準が逆になる。
+     420x300の比率は canvas の width/height 属性から保たれる。
+     引いている分はトップバーと余白（実測に合わせた値）。
+
+     高さを2回書いているのは、iOS Safari の 100vh がアドレスバーを
+     隠した状態の高さを指すため。実際に見えている高さは dvh で、
+     アドレスバーの出入りに追従する。dvh を知らないブラウザは
+     2行目を読み飛ばして 100vh のほうを使う。 */
+  canvas{width:auto;height:auto;max-width:420px;align-self:flex-start;
+         max-height:calc(100vh - 170px);
+         max-height:calc(100dvh - 170px)}
+
+  /* 操作部をサイドの先頭へ。幅700px未満のときの指定と同じ内容だが、
+     あちらは効かない幅（700px以上）でも横向きなら必要になる */
+  #turnbar{order:-3}
+  #demonPanel{order:-2}
+  #dpad-area{order:-1}
+  #demonPanel.show ~ #dpad-area{display:none}
+
+  /* 縦を空ける。幅700px未満のときと同じ理由だが、横向きでは幅が広くても
+     縦が足りないので、幅に関係なくここで畳む */
+  #ptRow{display:none}
+  #demonPanelTitle{display:none}
+  #cardGrid{max-height:48px}
+  #gw.as-demon       #sk1row .sk{min-height:20px;font-size:10px;padding:0 5px}
+  #gw:not(.as-demon) #demonSkillRow .sk{min-height:20px;font-size:10px;padding:0 5px}
+
+  body{padding:4px}
+  #gw{padding:6px}
+  #topbar{margin-bottom:2px}
+  #side{gap:4px}
+}

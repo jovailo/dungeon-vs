@@ -148,6 +148,7 @@
           <div class="tab"    id="tabTrap"   onclick="switchTab('trap')">罠</div>
         </div>
         <div id="cardGrid"></div>
+        <!-- この2つの文言は renderDemonPanel() が端末に合わせて書き換える -->
         <div id="deployInfo">カードを選んでEnter</div>
         <button id="deployBtn" disabled>🎲 召喚（Enter）</button>
       </div>
@@ -160,9 +161,9 @@
         </div>
       </div>
       <div id="hint">
-        <span class="c1">勇者: WASD/矢印 Q/E/R/F=スキル</span><br>
-        <span class="c2">魔王: 数字+Enter召喚 / M=タブ切替</span><br>
-        <span class="c2">スキル: Z/X/C/V(1〜4) A/S/D/F(5〜8)</span><br>
+        <span class="c1 kbd-only">勇者: WASD/矢印 Q/E/R/F=スキル</span><br class="kbd-only">
+        <span class="c2 kbd-only">魔王: 数字+Enter召喚 / M=タブ切替</span><br class="kbd-only">
+        <span class="c2 kbd-only">スキル: Z/X/C/V(1〜4) A/S/D/F(5〜8)</span><br class="kbd-only">
         <span style="color:#5dbb8a">💧 満腹度30以上でHP自然回復</span><br>
         <span style="color:#e07070">🫙 満腹度0でHP減少・食料を探せ</span>
       </div>

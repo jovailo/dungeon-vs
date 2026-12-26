@@ -266,3 +266,18 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
   #main{gap:4px}
   #demonPanel{padding:6px}
 }
+
+/* ===== ここから下は「指だけで操作する端末」向け =====
+   上の2つは画面幅で分けているが、ここだけは「入力方法」で分ける。
+   キーが使えるかは画面の広さとは別の話で、PCで窓を細くしただけなら
+   キーは使えるため、そこでキーの案内を消すのは間違いになる。
+
+   対象は画面下のキー一覧のうち、キーの説明をしている3行。
+   満腹度の2行はゲームの仕組みの話なので残す。
+   <br> にも目印を付けてあるのは、span だけ消すと空行が残るため。
+
+   配置パネルの「召喚（Enter）」などは文字をJSが作っているのでCSSでは直せない。
+   config.js の TOUCH_ONLY が同じ条件を見て書き分けている。 */
+@media (hover:none) and (pointer:coarse){
+  .kbd-only{display:none}
+}

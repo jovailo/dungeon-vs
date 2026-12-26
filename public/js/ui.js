@@ -131,11 +131,12 @@ function renderDemonPanel(){
   });
   const btn=document.getElementById('deployBtn');
   const info=document.getElementById('deployInfo');
-  btn.textContent='🎲 召喚（Enter）';
+  // 指で操作する端末ではキーの案内を出さない（押せないものを書いても迷うだけ）
+  btn.textContent=TOUCH_ONLY?'🎲 召喚':'🎲 召喚（Enter）';
   if(demonPtLeft<minCardCost(fl)){info.textContent='PT不足（'+DEMON_REGEN_INTERVAL+'ターンごとに+'+DEMON_REGEN_AMOUNT+'）';btn.disabled=true;}
   else if(noSlot){info.textContent='配置枠の回復待ち（勇者が動くと+'+DEMON_SLOT_GAIN+'）';btn.disabled=true;}
-  else if(selectedCard){info.textContent='ランダム配置 → Enter';btn.disabled=false;}
-  else{info.textContent='カードを選んでEnter';btn.disabled=true;}
+  else if(selectedCard){info.textContent=TOUCH_ONLY?'ランダムな場所に配置する':'ランダム配置 → Enter';btn.disabled=false;}
+  else{info.textContent=TOUCH_ONLY?'カードを選ぶ':'カードを選んでEnter';btn.disabled=true;}
 }
 
 function log(t,c){

@@ -89,6 +89,12 @@ const SPECIAL_MON_CARDS=[
   {id:'bombrock',name:'爆弾岩',   ico:'💥',stype:'bombrock',hp:5, atk:0,def:0,cost:3,exp:1,gold:0,desc:'隣接すると爆発・範囲ダメ'},
 ];
 
+// 指だけで操作する端末か（マウスが無く、ホバーもできない）。
+// 画面幅ではなく「入力方法」で見るのが要点。PCで窓を細くしただけなら
+// キーは使えるので、キーの案内は残したい。
+// style.css の .kbd-only と同じ条件を使う（ずれると案内が食い違うため）。
+const TOUCH_ONLY = matchMedia('(hover:none) and (pointer:coarse)').matches;
+
 function rng(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
 function dist(a,b){return Math.abs(a.x-b.x)+Math.abs(a.y-b.y);}
 

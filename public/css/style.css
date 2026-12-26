@@ -203,7 +203,25 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
      魔王はスキルが8個あり、1行あたり3個だと3行＝141pxを使ってしまう。 */
   .sk{min-height:44px;font-size:11px;padding:0 6px;border-radius:6px}
   .tab{min-height:44px;display:flex;align-items:center;justify-content:center;font-size:12px;border-radius:6px}
-  .card{min-height:48px;padding:8px;border-radius:6px}
+  .card{min-height:46px;padding:8px;border-radius:6px}
+
+  /* 同じ内容が2か所に出ているものを畳む。縦が足りないのはスマホ全般なので、
+     短い画面だけでなくここで畳む。
+     ・#ptRow（PTのpip）は「残5pt」の文字と同じ
+     ・#demonPanelTitle は、すぐ上の turnbar と同じ（👿 配置枠 3/3・残5pt） */
+  #ptRow{display:none}
+  #demonPanelTitle{display:none}
+
+  /* 盤面とサイドの間、サイドの各段の間を少し詰める。
+     カード2枚ぶんを画面内に収めるのに、この10pxが要る */
+  #main{gap:6px}
+  #side{gap:4px}
+
+  /* カード一覧に高さの上限をつけ、中だけスクロールさせる。
+     上限が無いと、フロアが進んでカードが増えたぶんだけ配置パネルが伸び、
+     召喚ボタンが画面外へ出てしまう。上限があればパネルの高さは一定。
+     95px は 46px のカード2枚＋すき間3px ちょうど。3枚目以降はスクロールで見る。 */
+  #cardGrid{max-height:95px;overflow-y:auto;-webkit-overflow-scrolling:touch}
   #deployBtn{min-height:48px;font-size:13px;border-radius:6px}
   #chatSend{min-height:40px;padding:0 14px}
   #chatInput{min-height:40px}
@@ -215,4 +233,36 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
   #gw:not(.as-demon) #demonSkillRow .sk{min-height:20px;font-size:10px;padding:0 5px}
 
   #topbar{margin-bottom:4px}
+}
+
+/* ===== ここから下は「幅が狭く、かつ縦も短い」端末向け =====
+   iPhone SE（375x667）など。375x812 では収まっていたものが、
+   縦が145px短くなるぶん魔王の召喚ボタンが画面外へ出る（実測140px不足）。
+
+   削る場所の方針：
+   - 自分の操作部（スキル・カード・配置ボタン・十字キー）は44px以上のまま。
+     指のサイズは画面の都合で削らない
+   - 相手側の情報と盤面から捻出する。相手のステータス詳細は常時見るものでは
+     なく、盤面には押す場所が無いため */
+@media (max-width:700px) and (max-height:700px){
+  /* 盤面を小さくする。21x15マスの形は保たれる */
+  canvas{max-width:300px}
+
+  /* 相手側のパネルは名前とHP（魔王側はPT）だけにする。
+     ATK/DEF/LV/GOLD/満腹度と相手のスキル欄を畳む。自分側のパネルは削らない。 */
+  #gw.as-demon      #p1stat .ps:not(:first-child),
+  #gw:not(.as-demon) #p2stat .ps:not(:first-child){display:none}
+  #gw.as-demon       #sk1row{display:none}
+  #gw:not(.as-demon) #demonSkillRow{display:none}
+
+  /* カード一覧の上限は1枚ぶんまで下げる。この画面高では2枚ぶん(95px)を
+     置くと召喚ボタンが画面外へ出る */
+  #cardGrid{max-height:48px}
+
+  /* 細かい詰め */
+  #gw{padding:6px}
+  #topbar{gap:4px;margin-bottom:2px}
+  #side{gap:4px}
+  #main{gap:4px}
+  #demonPanel{padding:6px}
 }

@@ -147,8 +147,40 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
   #vsbox{display:none}
 
   /* 盤面を画面幅に収める。420x300の比率は canvas の width/height 属性から保たれるので、
-     height は auto でよい。420pxより大きくはしない（引き伸ばすとドットが粗くなるため） */
+     height は auto でよい。420pxより大きくはしない（引き伸ばすとドットが粗くなるため）。
+
+     幅だけでなく「余った高さ」にも収める。
+     画面の高さぶんは使えないのが要点で、スマホのブラウザはアドレスバーと
+     ホームバーで100px前後を使う（iPhone 14 なら画面844pxに対し見えるのは734px）。
+     画面の高さで組むと、そのぶん下がまるごと隠れて召喚ボタンが押せなくなる。
+
+     svh は「ブラウザのバーが出ている状態」の高さ。dvh（バーの出入りに追従）
+     ではなく svh を使うのは、追従すると遊んでいる最中に盤面の大きさが
+     変わってしまうため。小さいほうに固定しておけば、はみ出さず揺れもしない。
+     svh を知らないブラウザは1行目の vh を使う。
+
+     引く値は盤面以外（トップバー・ターン表示・配置パネル／十字キー）の実測。
+     魔王のほうが大きいのは配置パネルのぶん。
+     制限するのは高さではなく「幅の上限」であることに注意。
+     max-height で抑えると width:100% のままなので盤面が横に潰れる。
+     使える高さに1.4（420÷300）を掛けて幅に直せば、height:auto が
+     比率どおりに追従する。
+
+     引く値は盤面以外（トップバー・ターン表示・配置パネル／十字キー）の実測。
+     魔王のほうが大きいのは配置パネルのぶん。
+     max() の140px（＝高さ100px）は下限。iPhone SE にバーが出ている状態
+     （見える高さ553px）がちょうどこの下限に当たる。ここを大きくすると
+     SEで召喚ボタンが画面の外へ出る。
+     ここを変えるときは両方の役割で測り直すこと。 */
   canvas{width:100%;height:auto;max-width:420px;align-self:center}
+  #gw:not(.as-demon) canvas{
+    max-width:min(420px,max(calc((100vh  - 420px) * 1.4),140px));
+    max-width:min(420px,max(calc((100svh - 420px) * 1.4),140px));
+  }
+  #gw.as-demon canvas{
+    max-width:min(420px,max(calc((100vh  - 565px) * 1.4),140px));
+    max-width:min(420px,max(calc((100svh - 565px) * 1.4),140px));
+  }
 
   /* 縦積みでは幅いっぱいに使う（min-width:155px が残ると狭い画面ではみ出す） */
   #side{min-width:0}
@@ -323,12 +355,18 @@ canvas{border-radius:6px;display:block;image-rendering:pixelated;flex-shrink:0}
      引いている分はトップバーと余白（実測に合わせた値）。
 
      高さを2回書いているのは、iOS Safari の 100vh がアドレスバーを
-     隠した状態の高さを指すため。実際に見えている高さは dvh で、
-     アドレスバーの出入りに追従する。dvh を知らないブラウザは
-     2行目を読み飛ばして 100vh のほうを使う。 */
+     隠した状態の高さを指すため。実際に見えている高さは svh のほう。
+     svh を知らないブラウザは2行目を読み飛ばして 100vh を使う。
+
+     幅700px未満のときは縦積み用の指定も同時に当たっている。あちらは
+     「余った高さ」を幅の上限に換算しているが、横向きでは前提が違って
+     計算が成り立たない（引く値が画面の高さを超えて下限に張り付く）。
+     ここで幅の上限を戻し、大きさは下の max-height だけで決める。 */
+  #gw:not(.as-demon) canvas,
+  #gw.as-demon       canvas{max-width:420px}
   canvas{width:auto;height:auto;max-width:420px;align-self:flex-start;
-         max-height:calc(100vh - 170px);
-         max-height:calc(100dvh - 170px)}
+         max-height:calc(100vh  - 170px);
+         max-height:calc(100svh - 170px)}
 
   /* 操作部をサイドの先頭へ。幅700px未満のときの指定と同じ内容だが、
      あちらは効かない幅（700px以上）でも横向きなら必要になる */
